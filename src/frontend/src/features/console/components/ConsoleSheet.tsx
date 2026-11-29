@@ -4,6 +4,7 @@ import { Sidebar, SidebarContent, SidebarProvider } from '@/components/ui/sideba
 import { ConsoleHeader } from '@/features/console/layouts/ConsoleHeader'
 import { ConsoleLogView } from '@/features/console/components/ConsoleLogView'
 import { ConsoleNav } from '@/features/console/components/ConsoleNav'
+import { ConsolePerformanceView } from '@/features/console/components/ConsolePerformanceView'
 import { buildConsoleNav, type ConsoleSectionKey } from '@/features/console/config/nav'
 import { useText } from '@/locales'
 import { useDialogStore } from '@/stores/dialog'
@@ -48,6 +49,8 @@ export function ConsoleSheet() {
           <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
             {active === 'log' ? (
               <ConsoleLogView />
+            ) : active === 'performance' ? (
+              <ConsolePerformanceView />
             ) : (
               <>
                 <ConsoleHeader leading={<span className="truncate text-sm font-medium">{current?.title}</span>} />

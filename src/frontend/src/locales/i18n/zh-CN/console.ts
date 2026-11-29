@@ -31,6 +31,37 @@ export const consoleText = {
       description: '后端写入的记录会显示在这里. 如果预期有输出, 请切换来源或清除过滤器.',
     },
   },
+  performance: {
+    metricLabel: '指标',
+    metrics: {
+      cpu: 'CPU',
+      mem: '内存',
+      disk: '磁盘',
+      net: '网络',
+      pperf: '进程性能',
+    },
+    // 每条采集项一个标签. name 是引擎发送的键, 这张表把它翻成读者认得的说法.
+    readings: {
+      cpu_times: '处理器时间',
+      cpu_percent: 'CPU 占用',
+      cpu_times_percent: '时间构成',
+      cpu_cores: '核心数',
+      cpu_threads: '线程数',
+      memory_percent: '内存占用',
+      memory_rss: '常驻内存',
+      memory_swap: '换出内存',
+      disk_io_counters: '磁盘 I/O',
+      net_io_counters: '网络 I/O',
+      net_connections: '连接数',
+      net_protocols: '协议套接字',
+    },
+    started: '采样起点',
+    // 采样功能尚未落地, 面板用自己的措辞说明, 而不是复用日志文案.
+    empty: {
+      title: '暂无内容',
+      description: '采样随对应功能一起落地. 上方的指标切换已经接好.',
+    },
+  },
   pending: {
     title: '暂无内容',
     description: '此面板随对应功能一起落地.',
