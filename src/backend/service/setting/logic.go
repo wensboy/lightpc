@@ -1,4 +1,3 @@
-// Package setting exposes the settings document to the front end.
 package serviceSettingImpl
 
 import (

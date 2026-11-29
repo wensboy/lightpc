@@ -9,7 +9,7 @@ import (
 type ServiceContext struct {
 	AppCtx *domainContext.AppContext
 	Ebus   domainBus.Bus
-	// 暴露所有有效的 engines
+	// Engines holds every engine this service may depend on.
 	Engines map[string]domainEngine.Engine
 }
 

@@ -1,4 +1,3 @@
-// Package settingimpl provides the layered settings engine.
 package engineSettingImpl
 
 import (

@@ -6,7 +6,7 @@ import (
 	domainBus "github.com/wensboy/lightpc/backend/domain/bus"
 )
 
-// EventBus 是一个标准的事件总线.
+// EventBus delivers payloads to the handlers subscribed to a name.
 type EventBus struct {
 	mu sync.RWMutex
 
@@ -19,14 +19,14 @@ func NewEventBus() *EventBus {
 	}
 }
 
-// On 用于对事件 e 进行监听.
+// On subscribes to an event.
 func (eb *EventBus) On(e string, eh domainBus.EventHandler) {
 	eb.mu.Lock()
 	eb.registry[e] = append(eb.registry[e], eh)
 	eb.mu.Unlock()
 }
 
-// Emit 用于触发事件 e, 并传递负载.
+// Emit delivers a payload to every handler of that event.
 func (eb *EventBus) Emit(e string, payload any) {
 	eb.mu.RLock()
 	handlers := append([]domainBus.EventHandler(nil), eb.registry[e]...)

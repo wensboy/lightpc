@@ -56,49 +56,40 @@ type FanoutHookContext = LogHookContext
 // PatternHookContext is the pattern log engine's hook context.
 type PatternHookContext = LogHookContext
 
-// 下面结构完全映射 data/conf/default.json#runtime.engine.log
+// The structures below map runtime.engines.log completely.
 type LogSerializer struct {
 	Type         string `json:"type"`
 	EnableSource bool   `json:"enableSource"`
 }
 
-// 映射 data/conf/default.json#runtime.engine.log.<sub>.[i]结构
+// Item is one entry of a sub group.
 type LogEntry struct {
 	Name    string `json:"name"`
 	Level   string `json:"level"`
 	Handler string `json:"handler"`
-	// 根据当前所属的 sub 和 handler 决定解析结构
-	// sub = direct, handler = file -> FileOutput
-	// sub = direct, handler = console -> ConsoleOutput
-	// sub = direct, hadnler = xxx -> XxxOutput
-	// sub = fanout, handler = file -> []FileOutput
-	// sub = fanout, handler = console -> []ConsoleOutput
-	// sub = fanout, handler = xxx -> []XxxOutput
-	// sub = pattern, handler = file -> []FileOutput
-	// sub = pattern, handler = console -> []ConsoleOutput
-	// sub = pattern, handler = xxx -> []XxxOutput
+	// The sub group decides singular against plural; the handler name decides which shape.
 	Output json.RawMessage `json:"output"`
 }
 
-// 终端输出
+// Console is the terminal output.
 type ConsoleOutput struct {
 	Serializer LogSerializer `json:"serializer"`
-	// 语义: 只能为 stdout, stderr
+	// Out is stdout or stderr.
 	Path string `json:"path"`
 }
 
-// 文件输出
+// File is the file output.
 type FileOutput struct {
 	Serializer LogSerializer `json:"serializer"`
-	// 语义: 有效的本地文件路径.
+	// Path is a resolvable local path.
 	Path string `json:"path"`
 	Mode string `json:"mode"`
 }
 
-// 数据库输出
+// Database is the database output.
 type DatabaseOutput struct {
 	Serializer LogSerializer `json:"serializer"`
-	// 语义: 已注册的 db 名称, 通过 store.db 获取实例.
+	// Name is a registered store.db key.
 	Path string `json:"path"`
 }
 

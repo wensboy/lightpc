@@ -1,4 +1,3 @@
-// Package help serves the documentation sets that ship with the application.
 package serviceHelpImpl
 
 import (

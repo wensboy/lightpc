@@ -1,4 +1,3 @@
-// Package performance exposes the metric readings the performance engine collects.
 package servicePerformance
 
 // Client is the surface the interface depends on.

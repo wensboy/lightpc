@@ -26,21 +26,21 @@ type EngineStatePayload struct {
 	State string `json:"state"`
 }
 
-// EngineContext 作为引擎初始化传递上下文传递必要的信息.
+// EngineContext carries what an engine needs while it initialises.
 type EngineContext struct {
 	AppCtx  *domainContext.AppContext
 	Ebus    domainBus.Bus
 	Engines map[string]Engine // 依赖过滤暴露引擎依赖的引擎.
 }
 
-// EngineEventContext 用于外部定义引擎事件处理能力.
+// EngineEventContext is what an event handler receives from the engine layer.
 type EngineEventContext struct {
 	Engines map[string]Engine
 	Ebus    domainBus.Bus
 	AppEbus domainBus.Bus // 向 app runtime 抛出事件
 }
 
-// Engine 定义引擎实现的接口, 暴露底层能力, 为 service 编排逻辑提供接口.
+// Engine is what every engine implements: a lifecycle plus whatever it exposes to services.
 type Engine interface {
 	Group() string // 引擎组
 	Name() string  // 实例名称

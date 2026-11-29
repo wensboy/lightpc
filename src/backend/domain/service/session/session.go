@@ -1,5 +1,3 @@
-// Package serviceSession defines the session service contract: the account lifecycle and the state a caller
-// reads to decide whether the current visitor is signed in.
 package serviceSession
 
 // Client is the surface the front end depends on.

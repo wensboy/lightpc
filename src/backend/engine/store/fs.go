@@ -1,4 +1,3 @@
-// Package storeimpl provides the concrete store implementations.
 package engineStoreImpl
 
 import (

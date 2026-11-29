@@ -27,14 +27,10 @@ type Listener interface {
 	Records(ctx context.Context, since int64, limit int) ([]LogRecordDto, error)
 }
 
-// Filter narrows a record list.
+// Filter narrows a record list, keeping the order of what survives.
 //
-// A filter is a step in a pipeline: it receives the list the previous step produced and returns the part that
-// passes. The order of the surviving records is preserved, because the caller renders them top to bottom and the
-// list is already sorted by time.
-//
-// Parameters live inside the implementation. Nothing outside a filter decides what its settings mean, which is
-// what keeps one filter invisible to the others.
+// Settings live inside the implementation: nothing outside decides what a filter's parameters mean, which is what keeps
+// one filter invisible to the others.
 type Filter interface {
 	// Name identifies the step in a log line; it is not part of the contract with the interface.
 	Name() string

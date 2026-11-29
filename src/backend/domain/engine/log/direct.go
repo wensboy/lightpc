@@ -1,4 +1,3 @@
-// Package log defines the logging engine contracts: engine names and the direct log capabilities.
 package engineLog
 
 import "log/slog"

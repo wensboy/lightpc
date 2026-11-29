@@ -1,5 +1,3 @@
-// Package performance defines the performance engine contract: the shape of one metric, the collector a producer
-// implements and the operations a caller uses to read what has been collected.
 package performance
 
 import (

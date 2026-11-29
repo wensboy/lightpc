@@ -15,7 +15,7 @@ type Runtime interface {
 	Exit() // 资源释放
 }
 
-// AppRuntime 为一个标准应用运行时.
+// AppRuntime starts and stops the layers below it.
 type AppRuntime struct {
 	// context
 	appCtx domainContext.AppContext

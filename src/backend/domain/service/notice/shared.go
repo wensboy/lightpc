@@ -57,12 +57,8 @@ type NoticeSummaryDto struct {
 
 // NoticeHistoryDto is the answer of one read.
 //
-// Limit travels with the list because the count comes from the settings document: the interface can show what it is
-// currently capped at without asking a second question.
-//
-// LeftEdge is the id the window starts at, zero when the list is empty. The engine keeps the ring, the service keeps
-// the cap, so the interface cannot compute this on its own: once the ring holds more than the cap, the oldest ids fall
-// out of the answer, and that boundary is what "capped" means.
+// Limit and LeftEdge travel with the list because the cap comes from the settings document: the interface cannot compute
+// where the window starts, since the engine keeps the ring and the service keeps the cap.
 type NoticeHistoryDto struct {
 	Items    []NoticeItemDto  `json:"items"`
 	Limit    int              `json:"limit"`

@@ -1,12 +1,12 @@
 package config
 
-// Value 映射 command:flag:value 结构用于 value 处理.
+// Value is one command:flag:value entry.
 type Value struct {
 	Type    string `json:"type"`
 	Default any    `json:"default"`
 }
 
-// Flag 映射 command:flag 结构用于解析处理 flag.
+// Flag is one command:flag entry.
 type Flag struct {
 	Name       string   `json:"name"`
 	Key        string   `json:"key"`
@@ -20,7 +20,7 @@ type Flag struct {
 	Value      Value    `json:"value"`
 }
 
-// Command 映射 command:Command 结构用于解析处理 command.
+// Command is one top level command.
 type Command struct {
 	Name        string     `json:"name"`
 	Key         string     `json:"key"`
@@ -31,7 +31,7 @@ type Command struct {
 	SubCommands []*Command `json:"subCommands"`
 }
 
-// Cli 映射整个 command file 结构.
+// Cli is the whole command document.
 type Cli struct {
 	Version     string  `json:"version"`
 	Description string  `json:"description"`

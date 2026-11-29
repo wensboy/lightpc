@@ -1,4 +1,3 @@
-// Package monitor runs a handler on a fixed interval, mirroring setInterval.
 package monitor
 
 import (

@@ -6,7 +6,7 @@ import (
 	domainConfig "github.com/wensboy/lightpc/backend/domain/config"
 )
 
-// Config 对外提供所有配置的管理和查找, 遵循统一格式.
+// Config looks values up across every source, in priority order.
 type Config struct {
 	mu sync.RWMutex
 
@@ -46,7 +46,7 @@ func (c *Config) Lookup(key string) (any, bool) {
 	return nil, false
 }
 
-// Sources 返回与定义顺序一致的所有同 kind 的 Source 实例.
+// Sources returns every source of one kind, in definition order.
 func (c *Config) Sources(kind uint8) []domainConfig.Source {
 	ss := make([]domainConfig.Source, 0, len(c.sources))
 	for _, s := range c.sources {

@@ -1,6 +1,6 @@
 package bus
 
-// EventHandler 事件处理函数.
+// EventHandler handles one event payload.
 type EventHandler func(any)
 
 type Bus interface {

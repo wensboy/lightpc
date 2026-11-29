@@ -7,8 +7,8 @@ import (
 	"github.com/wensboy/lightpc/backend/internal/ebus"
 )
 
-// ServiceRuntime 用于统一管理运行时 Service 相关处理.
-// Service 无状态, 编排 engines 实现逻辑.
+// ServiceRuntime owns the lifecycle of every service. A service holds no state of its own beyond a cache; it arranges
+// engines into a use case.
 type ServiceRuntime struct {
 	registry map[string]domainService.Service
 

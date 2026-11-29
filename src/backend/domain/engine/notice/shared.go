@@ -1,5 +1,3 @@
-// Package notice defines the notice engine contract: the shape of one notice and the operations a caller uses to
-// publish, list and remove them.
 package notice
 
 import interError "github.com/wensboy/lightpc/backend/internal/error"

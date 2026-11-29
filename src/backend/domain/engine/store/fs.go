@@ -1,4 +1,3 @@
-// Package store defines the storage engine contracts: interfaces and command or response messages.
 package engineStore
 
 import (

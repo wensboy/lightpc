@@ -1,8 +1,3 @@
-// Package perf implements the metric collectors the performance engine ships with.
-//
-// The split mirrors the one the log engine uses: the engine manages producers and never measures anything itself, so an
-// implementation that reads the operating system lives here, where a caller can swap it for one of its own without
-// touching the engine.
 package perf
 
 import (

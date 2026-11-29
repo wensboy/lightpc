@@ -10,7 +10,7 @@ import (
 	domainConfg "github.com/wensboy/lightpc/backend/domain/context"
 )
 
-// FileSource 用于处理文件配置搜索和存储, 通常为静态文件配置, 无法变更.
+// FileSource reads a file once; the document it holds is not rewritten.
 type FileSource struct {
 	raw  map[string]any // 原始
 	flat map[string]any // 平铺

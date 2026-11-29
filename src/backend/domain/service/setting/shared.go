@@ -43,12 +43,10 @@ func (k Kind) Known() bool {
 	return k == KindService || k == KindEngine
 }
 
-// SettingChangedPayload is the payload of EventSettingChanged on the service bus: one key that now resolves to one
-// value.
+// SettingChangedPayload is the payload of EventSettingChanged on the service bus.
 //
-// The shape is deliberately a copy of the engine's payload rather than an alias of it. The two buses are isolated, and
-// an alias would couple them: whoever edited the engine's struct to serve a new listener would silently change what
-// services receive. A copy means the two can evolve apart, and a listener casts to the type of the bus it subscribed to.
+// A copy rather than an alias of the engine's: the two buses are isolated, and an alias would mean an edit on one side
+// silently changes what the other receives.
 type SettingChangedPayload struct {
 	Key   string `json:"key"`
 	Value any    `json:"value"`

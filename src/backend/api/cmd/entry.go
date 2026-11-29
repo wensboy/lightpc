@@ -12,7 +12,7 @@ import (
 	"github.com/wensboy/lightpc/backend/internal/cast"
 )
 
-// Execute 传入嵌入上下文执行程序后返回程序执行状态码.
+// Execute runs the program with the given embedded context and answers the exit code.
 func Execute(eCtx domainContext.EmbedContext) int {
 	cfg := bootstrap.SetupConfig(eCtx)
 	flagSource := cfg.Sources(domainConfig.SourceFlag)[0]

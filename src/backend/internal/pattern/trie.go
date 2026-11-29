@@ -1,4 +1,3 @@
-// Package pattern provides a separator aware prefix tree for pattern style lookups.
 package pattern
 
 import (

@@ -8,7 +8,7 @@ import (
 	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 )
 
-// EnvSource 实现了 config.Source 接口, 查找环境变量.
+// EnvSource reads environment variables.
 type EnvSource struct {
 	Prefix string              // PREFIX_xxx
 	KeyFn  func(string) string // 自定义 key 转换

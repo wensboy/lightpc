@@ -27,7 +27,7 @@ var EngineRuntimeErrors = []interError.Option{
 	{Key: ErrKeyMissingDependency, Code: interError.ErrCodeInvalidParam, Msg: "engine runtime: missing dependency"},
 }
 
-// EngineRuntime 管理所有引擎的生命周期.
+// EngineRuntime owns the lifecycle of every engine.
 type EngineRuntime struct {
 	mu sync.RWMutex
 
@@ -40,7 +40,7 @@ type EngineRuntime struct {
 	ebus   domainBus.Bus
 	eFn    func(domainEngine.EngineEventContext) // engine 内总线监听
 	appBus domainBus.Bus
-	// 拓扑序列, 退出时逆序终止
+	// ordered is the topological order; stopping walks it backwards.
 	execStack []domainEngine.Engine
 }
 

@@ -1,5 +1,3 @@
-// Package session implements the account lifecycle: registration, sign in, sign out and removal, plus the
-// state a caller reads to decide whether the current visitor is signed in.
 package serviceSessionImpl
 
 import (
