@@ -18,7 +18,6 @@ import { ConsoleHeader } from '@/features/console/layouts/ConsoleHeader'
 import { useWailsEvent } from '@/hooks/useWailsEvent'
 import { useText } from '@/locales'
 import { settingService } from '@/services/setting'
-import { greetService } from '@/services/greet'
 import { logService, type LogListenerDto, type LogRecordDto } from '@/services/log'
 
 // levels are the four severities, in the order they escalate. The value is the slog.Level the backend stores, so the
@@ -116,12 +115,6 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
   }, [reloadPrefs])
 
   useWailsEvent('setting::changed', reloadPrefs)
-
-  // The panel seeds a sample batch before its first read. The boundary of every source is the moment the log service
-  // came up, which is later than the records written during start up, so without this the list opens empty.
-  useEffect(() => {
-    void greetService.emitLogs().catch(() => undefined)
-  }, [])
 
   // The sources come from the backend, so the picker lists whatever has actually written a record.
   useEffect(() => {
