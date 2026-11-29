@@ -58,7 +58,7 @@ func (sr *ServiceRuntime) Run() {
 		// handler that has to republish upward needs the other end.
 		ctx := domainService.ServiceEventContext{Services: sr.registry, Ebus: sr.ebus}
 		if sr.appRuntime != nil {
-			ctx.AppEbus = sr.appRuntime.ebus
+			ctx.AppEbus = sr.appRuntime.appBus
 		}
 		sr.eFn(ctx)
 	}

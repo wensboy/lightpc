@@ -25,15 +25,15 @@ type AppRuntime struct {
 	sr *ServiceRuntime
 
 	// event bus in app runtime
-	ebus domainBus.Bus
-	eFn  func(domainApp.AppEventContext)
+	appBus domainBus.Bus
+	eFn    func(domainApp.AppEventContext)
 	// window instance
 	app *application.App
 }
 
 func NewAppRuntime() *AppRuntime {
 	return &AppRuntime{
-		ebus: ebus.NewEventBus(),
+		appBus: ebus.NewEventBus(),
 	}
 }
 
@@ -66,17 +66,17 @@ func (ar *AppRuntime) WithEventFn(efn func(domainApp.AppEventContext)) *AppRunti
 // can subscribe to runtime events knowing every layer below it is already alive.
 func (ar *AppRuntime) Run() {
 	if ar.er != nil {
-		ar.er.WithAppBus(ar.ebus)
+		ar.er.WithAppBus(ar.appBus)
 		if err := ar.er.Run(); err != nil {
 			slog.Default().Warn("engine runtime failed", "err", err)
 		}
 	}
 	if ar.sr != nil {
-		ar.sr.WithAppBus(ar.ebus)
+		ar.sr.WithAppBus(ar.appBus)
 		ar.sr.Run()
 	}
 	if ar.eFn != nil {
-		ar.eFn(domainApp.AppEventContext{Ebus: ar.ebus, App: ar.app})
+		ar.eFn(domainApp.AppEventContext{Ebus: ar.appBus, App: ar.app})
 	}
 }
 

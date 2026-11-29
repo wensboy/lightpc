@@ -173,7 +173,7 @@ func (er *EngineRuntime) Run() error {
 	if er.eFn != nil {
 		ctx := domainEngine.EngineEventContext{Engines: snapshot, Ebus: er.ebus}
 		if er.appRuntime != nil {
-			ctx.AppEbus = er.appRuntime.ebus
+			ctx.AppEbus = er.appRuntime.appBus
 		}
 		er.eFn(ctx)
 	}
