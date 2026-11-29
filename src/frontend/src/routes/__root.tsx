@@ -1,5 +1,6 @@
 import { createRootRoute, Outlet, redirect } from '@tanstack/react-router'
 import { Toaster } from '@/components/ui/sonner'
+import { NoticeToaster } from '@/features/notifications/components/NoticeToaster'
 import { useNotificationPrefs } from '@/features/notifications/hooks/useNotificationPrefs'
 import { readAuth } from '@/features/auth/libs/session'
 
@@ -60,6 +61,7 @@ function RootLayout() {
     <>
       <Outlet />
       <Toaster position={prefs.position} visibleToasts={prefs.fold} />
+      <NoticeToaster />
     </>
   )
 }
