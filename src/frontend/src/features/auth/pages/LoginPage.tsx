@@ -1,6 +1,6 @@
+import { reportError } from '@/features/notifications/libs/reportError'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,20 +22,18 @@ import { loginSchema, type LoginInput } from '@/services/auth'
 export function LoginPage() {
   const text = useText()
   const navigate = useNavigate()
-  const [message, setMessage] = useState('')
   const { register, handleSubmit, formState } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema()),
     defaultValues: { email: '', password: '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
-    setMessage('')
     try {
       const session = await sessionService.login({ account: values.email, password: values.password })
       writeAuth({ uid: session.uid, account: session.account })
       await navigate({ to: '/' })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : text.auth.errors.loginFailed)
+      reportError(error, text.auth.errors.loginFailed, 'auth.login')
     }
   })
 
@@ -77,7 +75,6 @@ export function LoginPage() {
             />
             <FieldError errors={[formState.errors.password]} />
           </Field>
-          {message ? <FieldError>{message}</FieldError> : null}
           <Field>
             <Button type="submit" disabled={formState.isSubmitting}>
               {text.auth.login.submit}

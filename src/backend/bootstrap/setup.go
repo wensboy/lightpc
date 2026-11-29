@@ -348,6 +348,10 @@ func SetupEventHandle(ar *domainRuntime.AppRuntime, er *domainRuntime.EngineRunt
 			if !ok {
 				return
 			}
+			// A failed lifecycle is the one fault nobody asked for: there is no form whose field could show it and no
+			// call whose rejection could carry it. It becomes a notice, which outlives the engine that failed.
+			announceEngineFailure(er, event)
+
 			engine, ok := eec.Engines[domainEngine.EngineDep(event.Group, event.Name)]
 			if !ok {
 				return

@@ -12,6 +12,7 @@ import (
 
 	domainBus "github.com/wensboy/lightpc/backend/domain/bus"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
+	engineNotice "github.com/wensboy/lightpc/backend/domain/engine/notice"
 	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
 	serviceSession "github.com/wensboy/lightpc/backend/domain/service/session"
@@ -28,6 +29,8 @@ type SessionService struct {
 	mu    sync.RWMutex
 	store engineStore.DBStore
 	bus   domainBus.Bus
+	// notices reports a fault of the assembly, resolved once at Init so a failing call does not pay a lookup for it.
+	notices engineNotice.Client
 	// pair is the one session this process signed in. A single client means a single live pair, so no lookup
 	// structure is needed: the pair either matches or it does not.
 	pair serviceSession.AuthMetaDto
@@ -48,7 +51,11 @@ func NewSessionService() *SessionService {
 func (s *SessionService) Group() string { return domainService.GroupSession }
 
 // Deps implements domainService.Service.
-func (s *SessionService) Deps() []string { return []string{domainEngine.StoreDb} }
+// Deps implements domainService.Service: the store holds the accounts, the notice engine reports a fault the interface
+// cannot show from a call.
+func (s *SessionService) Deps() []string {
+	return []string{domainEngine.StoreDb, domainEngine.Notice}
+}
 
 // State implements domainService.Service.
 func (s *SessionService) State() domainEngine.EngineState {
@@ -102,6 +109,11 @@ func (s *SessionService) Init(sCtx domainService.ServiceContext) error {
 		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing).Wrap(fmt.Errorf("database %q is not registered", key))
 	}
 	s.store = store
+
+	noticeKey := domainEngine.EngineDep(domainEngine.GroupNotice, domainEngine.NameNotice)
+	if engine, found := sCtx.Engines[noticeKey]; found {
+		s.notices, _ = cast.As[engineNotice.Client](engine)
+	}
 
 	s.bus = sCtx.Ebus
 
@@ -181,6 +193,9 @@ func (s *SessionService) Register(input serviceSession.RegisterInputDto) (servic
 func (s *SessionService) Login(input serviceSession.LoginInputDto) (serviceSession.StatusDto, error) {
 	store := s.db()
 	if store == nil {
+		// A missing store is a fault of the assembly, not of the credentials: reported as a notice so it does not read as
+		// "wrong password" in a form the person will try again in.
+		s.fatal("会话服务: 数据库不可用", "登录时未找到已注册的数据库连接")
 		return serviceSession.StatusDto{}, interError.Retrieve(serviceSession.ErrKeyDatabaseMissing)
 	}
 

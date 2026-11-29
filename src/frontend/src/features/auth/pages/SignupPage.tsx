@@ -10,6 +10,7 @@ import {
   FieldLabel,
   FieldSeparator,
 } from '@/components/ui/field'
+import { reportError } from '@/features/notifications/libs/reportError'
 import { Input } from '@/components/ui/input'
 import { AuthLayout } from '@/features/auth/layouts/AuthLayout'
 import { useText } from '@/locales'
@@ -27,13 +28,13 @@ type SignupValues = {
 export function SignupPage() {
   const text = useText()
   const navigate = useNavigate()
+  // Only the form's own check lands here; a refused call goes to the notice centre instead.
   const [message, setMessage] = useState('')
   const { register, handleSubmit } = useForm<SignupValues>({
     defaultValues: { name: '', email: '', password: '', confirm: '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
-    setMessage('')
     if (values.password !== values.confirm) {
       setMessage(text.auth.errors.shortPassword)
       return
@@ -48,7 +49,7 @@ export function SignupPage() {
       })
       await navigate({ to: '/login' })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : text.auth.errors.loginFailed)
+      reportError(error, text.auth.errors.loginFailed, 'auth.signup')
     }
   })
 
@@ -107,9 +108,9 @@ export function SignupPage() {
             />
             <FieldDescription>{text.auth.signup.confirmHint}</FieldDescription>
           </Field>
-          {message ? <FieldError>{message}</FieldError> : null}
           <Field>
-            <Button type="submit">{text.auth.signup.submit}</Button>
+            {message ? <FieldError>{message}</FieldError> : null}
+          <Button type="submit">{text.auth.signup.submit}</Button>
           </Field>
           <FieldSeparator>{text.auth.signup.separator}</FieldSeparator>
           <Field>

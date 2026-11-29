@@ -3,6 +3,7 @@ package serviceSessionImpl
 import (
 	"crypto/rand"
 	"encoding/hex"
+	engineNotice "github.com/wensboy/lightpc/backend/domain/engine/notice"
 	"log/slog"
 	"time"
 
@@ -100,6 +101,22 @@ func (s *SessionService) db() engineStore.DBStore {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.store
+}
+
+// fatal reports a fault of the assembly through the notice engine.
+//
+// It is for the failures nobody asked for: a missing database, a schema that does not match. A refused password is an
+// answer, not a fault, and belongs in the form the person is looking at.
+func (s *SessionService) fatal(title, content string) {
+	if s.notices == nil {
+		return
+	}
+	_, _ = s.notices.Notify(engineNotice.Input{
+		Level:   engineNotice.LevelError,
+		Title:   title,
+		Content: content,
+		Source:  "session.service",
+	})
 }
 
 // live reports whether the pair is the one this process signed in and whether its window is still open.
