@@ -9,11 +9,13 @@ const (
 	GroupSetting = "setting"
 	NameSetting  = "setting"
 
-	GroupStore  = "store"
-	GroupNotice = "notice"
-	NameNotice  = "notice"
-	NameFs      = "fs"
-	NameDb      = "db"
+	GroupStore       = "store"
+	GroupNotice      = "notice"
+	GroupPerformance = "performance"
+	NamePerformance  = "performance"
+	NameNotice       = "notice"
+	NameFs           = "fs"
+	NameDb           = "db"
 )
 
 var (
@@ -25,4 +27,6 @@ var (
 
 	StoreFs = EngineDep(GroupStore, NameFs)
 	StoreDb = EngineDep(GroupStore, NameDb)
+
+	Performance = EngineDep(GroupPerformance, NamePerformance)
 )

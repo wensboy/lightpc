@@ -180,6 +180,9 @@
             "duration": "5 s",
             "position": "top-right",
             "availablePositions": ["top-right", "bottom-right", "bottom-left", "top-left"]
+        },
+        "performance": {
+            "refreshInterval": "1 s"
         }
     },
     "account": {},

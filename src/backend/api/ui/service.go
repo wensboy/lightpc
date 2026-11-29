@@ -7,6 +7,7 @@ import (
 	serviceHelpImpl "github.com/wensboy/lightpc/backend/service/help"
 	serviceLogImpl "github.com/wensboy/lightpc/backend/service/log"
 	serviceNoticeImpl "github.com/wensboy/lightpc/backend/service/notice"
+	servicePerformanceImpl "github.com/wensboy/lightpc/backend/service/performance"
 	serviceSessionImpl "github.com/wensboy/lightpc/backend/service/session"
 	serviceSettingImpl "github.com/wensboy/lightpc/backend/service/setting"
 )
@@ -19,7 +20,8 @@ func RegisterService(sr *domainRuntime.ServiceRuntime) application.Options {
 	sessionService := serviceSessionImpl.NewSessionService()
 	logService := serviceLogImpl.NewLogService()
 	noticeService := serviceNoticeImpl.NewNoticeService()
-	sr.Register(greetService, settingService, helpService, sessionService, logService, noticeService)
+	performanceService := servicePerformanceImpl.NewPerformanceService()
+	sr.Register(greetService, settingService, helpService, sessionService, logService, noticeService, performanceService)
 	return application.Options{
 		Services: []application.Service{
 			application.NewService(greetService),
@@ -28,6 +30,7 @@ func RegisterService(sr *domainRuntime.ServiceRuntime) application.Options {
 			application.NewService(sessionService),
 			application.NewService(logService),
 			application.NewService(noticeService),
+			application.NewService(performanceService),
 		},
 	}
 }

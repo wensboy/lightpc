@@ -49,6 +49,7 @@ func RunGui(appCtx domainContext.AppContext) error {
 	SetupLog(cfg, engineRuntime)
 	SetupSetting(cfg, engineRuntime)
 	SetupNotice(cfg, engineRuntime)
+	SetupPerformance(cfg, engineRuntime)
 
 	serviceRuntime := domainRuntime.NewServiceRuntime().WithAppRuntime(appRuntime)
 

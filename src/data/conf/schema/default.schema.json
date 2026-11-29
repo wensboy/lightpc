@@ -262,10 +262,181 @@
                                     "description": "Length of the notice buffer. A notice is a short lived process notification, so a fixed ring is enough: the oldest entry is dropped when a new one arrives and the ring is full."
                                 }
                             }
+                        },
+                        "performance": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "Performance engine configuration.",
+                            "required": [
+                                "collectors",
+                                "metrics"
+                            ],
+                            "properties": {
+                                "collectors": {
+                                    "type": "object",
+                                    "description": "The window implementations this document builds, keyed by the name a metric entry points at. Every entry here is available to any group, which is what lets one group be moved to a different shape without the others changing.",
+                                    "minProperties": 1,
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "internal",
+                                            "ringCap"
+                                        ],
+                                        "properties": {
+                                            "internal": {
+                                                "type": "string",
+                                                "pattern": "^\\s*[0-9]+(\\.[0-9]+)?\\s*(ms|s|m|h)\\s*$",
+                                                "description": "How often the window samples, written as \"<number> <unit>\". The engine ticks at the same pace, so this is also the resolution of every number the panel shows."
+                                            },
+                                            "ringCap": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "description": "How many readings the window keeps. It is a ring: once full the oldest is dropped, so this is the length of the trend a reader could see, not a cap on memory the panel can consume."
+                                            }
+                                        }
+                                    }
+                                },
+                                "metrics": {
+                                    "type": "array",
+                                    "description": "Which readings to take, one entry per group. An empty names list keeps everything the group produces, so a document can list a new group without knowing its readings yet.",
+                                    "minItems": 1,
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "group",
+                                            "names",
+                                            "collector"
+                                        ],
+                                        "properties": {
+                                            "group": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "cpu",
+                                                    "mem",
+                                                    "disk",
+                                                    "net"
+                                                ]
+                                            },
+                                            "names": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "uniqueItems": true
+                                            },
+                                            "collector": {
+                                                "type": "string",
+                                                "description": "The key of an entry under collectors. An unknown key leaves the group with no settings."
+                                            }
+                                        },
+                                        "allOf": [
+                                            {
+                                                "if": {
+                                                    "properties": {
+                                                        "group": {
+                                                            "const": "cpu"
+                                                        }
+                                                    }
+                                                },
+                                                "then": {
+                                                    "properties": {
+                                                        "names": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "cpu_times",
+                                                                    "cpu_percent",
+                                                                    "cpu_times_percent",
+                                                                    "cpu_cores",
+                                                                    "cpu_threads"
+                                                                ]
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "if": {
+                                                    "properties": {
+                                                        "group": {
+                                                            "const": "mem"
+                                                        }
+                                                    }
+                                                },
+                                                "then": {
+                                                    "properties": {
+                                                        "names": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "memory_percent",
+                                                                    "memory_rss",
+                                                                    "memory_swap"
+                                                                ]
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "if": {
+                                                    "properties": {
+                                                        "group": {
+                                                            "const": "disk"
+                                                        }
+                                                    }
+                                                },
+                                                "then": {
+                                                    "properties": {
+                                                        "names": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "disk_io_counters"
+                                                                ]
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "if": {
+                                                    "properties": {
+                                                        "group": {
+                                                            "const": "net"
+                                                        }
+                                                    }
+                                                },
+                                                "then": {
+                                                    "properties": {
+                                                        "names": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "net_io_counters",
+                                                                    "net_connections",
+                                                                    "net_protocols"
+                                                                ]
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
                         }
                     },
                     "required": [
-                        "notice"
+                        "notice",
+                        "performance"
                     ]
                 },
                 "services": {

@@ -131,7 +131,53 @@
                 ]
             },
             "notice": {
-               "buf": 1024
+                "buf": 1024
+            },
+            "performance": {
+                "collectors": {
+                    "window": {
+                        "internal": "1 s",
+                        "ringCap": 1024
+                    }
+                },
+                "metrics": [
+                    {
+                        "group": "cpu",
+                        "names": [
+                            "cpu_times",
+                            "cpu_percent",
+                            "cpu_times_percent",
+                            "cpu_cores",
+                            "cpu_threads"
+                        ],
+                        "collector": "window"
+                    },
+                    {
+                        "group": "mem",
+                        "names": [
+                            "memory_percent",
+                            "memory_rss",
+                            "memory_swap"
+                        ],
+                        "collector": "window"
+                    },
+                    {
+                        "group": "disk",
+                        "names": [
+                            "disk_io_counters"
+                        ],
+                        "collector": "window"
+                    },
+                    {
+                        "group": "net",
+                        "names": [
+                            "net_io_counters",
+                            "net_connections",
+                            "net_protocols"
+                        ],
+                        "collector": "window"
+                    }
+                ]
             }
         },
         "services": {
@@ -149,7 +195,12 @@
                         "name": "level.filter.log",
                         "enable": true,
                         "bindParams": {
-                            "levels": ["debug", "info", "warn", "error"]
+                            "levels": [
+                                "debug",
+                                "info",
+                                "warn",
+                                "error"
+                            ]
                         }
                     },
                     {
