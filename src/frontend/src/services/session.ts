@@ -48,7 +48,14 @@ export interface SessionService {
 }
 
 // parseStatus narrows the binding result, which is a plain object at the process boundary.
+//
+// A string here means the call did not answer with the status at all - a Go error comes back as its message rather than
+// a rejected promise in some paths - so the text is surfaced instead of being buried in a zod report that only says
+// "expected object".
 function parseStatus(value: unknown): SessionStatusDto {
+  if (typeof value === 'string') {
+    throw new Error(`session call failed: ${value}`)
+  }
   const parsed = statusSchema.safeParse(value)
   if (!parsed.success) {
     throw new Error(`session status rejected: ${parsed.error.message}`)
