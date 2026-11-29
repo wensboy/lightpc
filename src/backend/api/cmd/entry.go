@@ -13,21 +13,17 @@ import (
 )
 
 // Execute 传入嵌入上下文执行程序后返回程序执行状态码.
-/*
-TODO:
-1. 报错信息改为英文.
-*/
 func Execute(eCtx domainContext.EmbedContext) int {
 	cfg := bootstrap.SetupConfig(eCtx)
 	flagSource := cfg.Sources(domainConfig.SourceFlag)[0]
 	v, ok := flagSource.Lookup("lightpc")
 	if !ok {
-		fmt.Fprintln(os.Stderr, "程序无法通过 cli 接口执行")
+		fmt.Fprintln(os.Stderr, "lightpc cannot be started through the cli interface")
 		return 1
 	}
 	rootCmd, ok := cast.To[*cli.Command](v)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "根指令解析失败")
+		fmt.Fprintln(os.Stderr, "the root command could not be resolved")
 		return 1
 	}
 	appCtx := domainContext.AppContext{
