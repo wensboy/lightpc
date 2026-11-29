@@ -36,6 +36,20 @@
 
 1. 在 `tsconfig.json` 中开启 `strict: true`，并严格禁止 `any` 类型。
 2. 遵循按功能划分的目录结构：核心业务代码必须位于 `src/features/` 下，按功能模块拆分（例如 `src/features/auth/`）。绝不把业务逻辑堆积到全局共享目录中。
+- 2.1 每个 `src/features/<id>/` 必须具备下列八层，缺一不可；某层暂无内容时保留空目录与 `.gitkeep`，使结构本身表达职责边界：
+
+   | 层 | 内容 | 判据 |
+   | --- | --- | --- |
+   | `components/` | 组件定义 | 带业务语义、需要读取 store 或发起请求的组件。渲染结构随 schema 或类型切换时，在本层内再开子目录（如 `settings/components/setting/`、`console/components/performance/`）。 |
+   | `models/` | ts 类型、schema 结构、必要的结构转化函数 | 只描述数据长什么样，不含渲染、不含请求。 |
+   | `layouts/` | 布局定义 | 只负责容器排版，无业务语义状态。例如成对 header 的宽比例布局、metric 条目卡片、setting 条目卡片、notice 条目卡片。 |
+   | `hooks/` | 钩子定义 | 文件名与函数名一律小驼峰（`useSettings.ts`、`useWailsEvent.ts`），不使用连字符。 |
+   | `config/` | 配置性定义 | 导航映射、组件映射、注册表等「列出有哪些、对应什么」的表。 |
+   | `libs/` | 复用处理函数 | 无 React 依赖的纯函数，可被 hooks、components、models 共用。 |
+   | `stores/` | 局部 store | 只服务本功能的状态；跨功能共享时上提到 `src/stores/`。 |
+   | `pages/` | 页定义 | 布局 + 实现功能所必需的组件，构成一个可独立挂路由的控件。 |
+
+- 2.2 分层之间的依赖方向是单向的：`pages → components/layouts → hooks → stores/libs → models`。反向引用说明职责放错了层，应先移动定义而不是新增导出。
 3. 跨模块共享的客户端状态使用 Zustand，并按模块拆分 store（例如 `useAuthStore.ts`）；绝不创建单一庞大全局 store。
 4. 所有跨越 Wails 桥接（Go -> TS）的复杂数据结构，都必须在运行时用 Zod 校验，以保证类型绝对安全。
 5. 使用 shadcn/ui 提供的 CSS 变量（如 `bg-background`、`text-primary`）集中控制主题，使深色与浅色模式无缝切换。
