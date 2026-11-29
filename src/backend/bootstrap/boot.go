@@ -10,14 +10,6 @@ import (
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
-// ErrKeyInvalidMode reports a boot mode that the bootstrap does not dispatch.
-const ErrKeyInvalidMode = "error::bootstrap::invalid_mode"
-
-// BootstrapErrors lists every error published when the bootstrap dispatches a mode.
-var BootstrapErrors = []interError.Option{
-	{Key: ErrKeyInvalidMode, Code: interError.ErrCodeInvalidParam, Msg: "bootstrap: invalid boot mode"},
-}
-
 func Boot(bootCtx domainContext.BootContext) error {
 	interError.RegisterAll(bootCtx.AppContext.ErrorContext, BootstrapErrors...)
 	switch bootCtx.Mode {

@@ -13,6 +13,10 @@ import (
 )
 
 // Execute 传入嵌入上下文执行程序后返回程序执行状态码.
+/*
+TODO:
+1. 报错信息改为英文.
+*/
 func Execute(eCtx domainContext.EmbedContext) int {
 	cfg := bootstrap.SetupConfig(eCtx)
 	flagSource := cfg.Sources(domainConfig.SourceFlag)[0]
@@ -38,14 +42,4 @@ func Execute(eCtx domainContext.EmbedContext) int {
 		return 1
 	}
 	return 0
-}
-
-func setupCommand(root *cli.Command, appCtx domainContext.AppContext) {
-	// lightpc
-	root.Action = func(ctx context.Context, c *cli.Command) error {
-		return bootstrap.Boot(domainContext.BootContext{
-			Mode:       uint8(c.Int("mode")),
-			AppContext: appCtx,
-		})
-	}
 }
