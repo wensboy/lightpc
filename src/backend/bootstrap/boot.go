@@ -24,11 +24,11 @@ func Boot(bootCtx domainContext.BootContext) error {
 }
 
 func RunTui(appCtx domainContext.AppContext) error {
-	return nil
+	return interError.Retrieve(ErrKeyUnrealized)
 }
 
 func RunWeb(appCtx domainContext.AppContext) error {
-	return nil
+	return interError.Retrieve(ErrKeyUnrealized)
 }
 
 func RunGui(appCtx domainContext.AppContext) error {

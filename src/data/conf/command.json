@@ -4,7 +4,7 @@
     "command": {
         "name": "lightpc",
         "key": "lightpc",
-        "usage": "键入 lightpc --help 查看帮助",
+        "usage": "轻量级的跨平台统一桌面端程序预设.",
         "usageText": "",
         "description": "",
         "flags": [
