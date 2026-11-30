@@ -27,7 +27,7 @@ func NewSettingService() *SettingService {
 
 // SettingService hands the settings schema and its aggregated values to the front end.
 type SettingService struct {
-	fileStore  engineStore.FileStore
+	fileStore  engineStore.FsClient
 	setting    engineSetting.Setting
 	schemaPath string
 	appCtx     *domainContext.AppContext
@@ -45,7 +45,7 @@ func (s *SettingService) Init(sCtx domainService.ServiceContext) error {
 	if !found {
 		return interError.Retrieve(engineStore.ErrKeyInvalid)
 	}
-	fileStore, ok := cast.As[engineStore.FileStore](storeEngine)
+	fileStore, ok := cast.As[engineStore.FsClient](storeEngine)
 	if !ok {
 		return interError.Retrieve(engineStore.ErrKeyInvalid)
 	}

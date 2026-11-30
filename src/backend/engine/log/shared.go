@@ -9,17 +9,17 @@ import (
 	interLog "github.com/wensboy/lightpc/backend/internal/log"
 )
 
-// Handler names a configured entry may declare.
 const (
+	// Handler names a configured entry may declare.
 	handlerFile     = "file"
 	handlerConsole  = "console"
 	handlerDatabase = "database"
-)
 
-// logInsertStatement is the statement the database handler runs. Its placeholders are the keys of the map the
-// handler builds, so a table with extra columns only needs this line changed.
-const logInsertStatement = `INSERT INTO log (listener, level, msg, detail, created_at)
+	// logInsertStatement is the statement the database handler runs. Its placeholders are the keys of the map the
+	// handler builds, so a table with extra columns only needs this line changed.
+	logInsertStatement = `INSERT INTO log (listener, level, msg, detail, created_at)
 	VALUES (:listener, :level, :msg, :detail, :time)`
+)
 
 // logEntry is what the engine actually works with: the configured entry with its level parsed and its outputs
 // unfolded into one list.
@@ -40,6 +40,20 @@ type logOutput struct {
 	serializer engineLog.LogSerializer
 	path       string
 	mode       string
+}
+
+// convert maps the configured outputs onto the shape the engine keeps. FileOutput and ConsoleOutput differ only in
+// the mode field, which a console target simply leaves empty.
+func convert(outputs []engineLog.FileOutput) []logOutput {
+	converted := make([]logOutput, 0, len(outputs))
+	for _, output := range outputs {
+		converted = append(converted, logOutput{
+			serializer: output.Serializer,
+			path:       output.Path,
+			mode:       output.Mode,
+		})
+	}
+	return converted
 }
 
 // entriesOf resolves every configured entry, reporting the ones that cannot be used.
@@ -84,18 +98,4 @@ func outputsOf(item engineLog.LogEntry) []logOutput {
 		return nil
 	}
 	return convert([]engineLog.FileOutput{single})
-}
-
-// convert maps the configured outputs onto the shape the engine keeps. FileOutput and ConsoleOutput differ only in
-// the mode field, which a console target simply leaves empty.
-func convert(outputs []engineLog.FileOutput) []logOutput {
-	converted := make([]logOutput, 0, len(outputs))
-	for _, output := range outputs {
-		converted = append(converted, logOutput{
-			serializer: output.Serializer,
-			path:       output.Path,
-			mode:       output.Mode,
-		})
-	}
-	return converted
 }

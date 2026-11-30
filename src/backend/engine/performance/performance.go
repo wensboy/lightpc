@@ -78,6 +78,12 @@ func (p *Performance) Start() error {
 		p.mu.Unlock()
 		return nil
 	}
+	if p.state != domainEngine.EngineReady {
+		state := p.state
+		p.mu.Unlock()
+		return interError.Retrieve(enginePerformance.ErrKeyNotReady).
+			Wrap(fmt.Errorf("performance engine is %s", state))
+	}
 	collectors := p.collected()
 	p.state = domainEngine.EngineRunning
 	p.mu.Unlock()
@@ -125,6 +131,11 @@ func (p *Performance) Restart() error {
 	for _, collector := range collectors {
 		collector.Restart()
 	}
+
+	// Stop left the state at stopped; a restart has to pass back through ready before Start will take it.
+	p.mu.Lock()
+	p.state = domainEngine.EngineReady
+	p.mu.Unlock()
 	return p.Start()
 }
 

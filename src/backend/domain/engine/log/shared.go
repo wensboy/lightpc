@@ -7,27 +7,28 @@ import (
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
-// EntriesKey is the configuration path every log engine reads its entries from.
-const EntriesKey = "default.runtime.engines.log"
-
-// Sub-groups of EntriesKey. Each names one engine, and the entry list lives directly under it.
 const (
+	// EntriesKey is the configuration path every log engine reads its entries from.
+	EntriesKey = "default.runtime.engines.log"
+
+	// Sub-groups of EntriesKey. Each names one engine, and the entry list lives directly under it.
 	SubDirect  = "direct"
 	SubFanout  = "fanout"
 	SubPattern = "pattern"
-)
 
-// Error keys published by the log engines during Init.
-const (
 	// ErrKeyInvalidItem reports a configured item without a name or without any usable output.
 	ErrKeyInvalidItem = "error::engine.log::invalid_item"
 	// ErrKeyHandlerFailed reports an output whose handler could not be created.
 	ErrKeyHandlerFailed = "error::engine.log::handler_failed"
+
+	// Errors lists every log error published when a log engine initialises.
+	// Kind is resolved from the application error context at registration time.
+	// ErrKeyNotReady reports a start on an engine that is not ready.
+	ErrKeyNotReady = "error::engine.log::not_ready"
 )
 
-// Errors lists every log error published when a log engine initialises.
-// Kind is resolved from the application error context at registration time.
 var Errors = []interError.Option{
+	{Key: ErrKeyNotReady, Code: interError.ErrCodeOpFailed, Msg: "log: engine is not ready"},
 	{Key: ErrKeyInvalidItem, Code: interError.ErrCodeInvalidParam, Msg: "log: invalid item"},
 	{Key: ErrKeyHandlerFailed, Code: interError.ErrCodeOpFailed, Msg: "log: handler creation failed"},
 }

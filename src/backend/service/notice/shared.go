@@ -1,13 +1,13 @@
 package serviceNoticeImpl
 
-// The settings key that caps how many notices the sheet shows.
-//
-// It is read through the settings engine rather than from the document directly: the count is a user preference, so
-// it may be overridden by any layer, and only the settings engine knows the resolved view.
-const historyKey = "general.notification.history"
+const (
+	// historyKey caps how many notices the sheet shows. It is read through the settings engine rather than from the
+	// document directly: the count is a user preference, and only that engine knows the resolved view.
+	historyKey = "general.notification.history"
 
-// defaultHistory is what the service shows when the preference is absent or unusable.
-const defaultHistory = 32
+	// defaultHistory is what the service shows when the preference is absent or unusable.
+	defaultHistory = 32
+)
 
 // intValue narrows a resolved setting onto an int, reporting false when the value is of another shape.
 //

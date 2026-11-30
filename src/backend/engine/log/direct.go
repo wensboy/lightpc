@@ -1,6 +1,7 @@
 package engineLogImpl
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 
@@ -100,6 +101,10 @@ func (dl *DirectLog) Init(eCtx domainEngine.EngineContext) error {
 func (dl *DirectLog) Start() error {
 	dl.mu.Lock()
 	defer dl.mu.Unlock()
+	if dl.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineLog.ErrKeyNotReady).
+			Wrap(fmt.Errorf("directlog is %s", dl.state))
+	}
 	dl.state = domainEngine.EngineRunning
 	return nil
 }

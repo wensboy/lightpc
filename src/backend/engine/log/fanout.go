@@ -1,6 +1,7 @@
 package engineLogImpl
 
 import (
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -103,6 +104,10 @@ func (fl *FanoutLog) Init(eCtx domainEngine.EngineContext) error {
 func (fl *FanoutLog) Start() error {
 	fl.mu.Lock()
 	defer fl.mu.Unlock()
+	if fl.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineLog.ErrKeyNotReady).
+			Wrap(fmt.Errorf("fanoutlog is %s", fl.state))
+	}
 	fl.state = domainEngine.EngineRunning
 	return nil
 }

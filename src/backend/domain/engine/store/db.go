@@ -121,21 +121,9 @@ func (d Driver) Valid() bool {
 	return found
 }
 
-// DriverOf narrows a configured string, reporting false when the name is unknown.
-func DriverOf(value string) (Driver, bool) {
-	driver := Driver(value)
-	return driver, driver.Valid()
-}
-
-// DBKey composes the lookup key of one connection. A driver may hold several databases, so the name is part
-// of the key and "driver.name" is what callers pass to DB.
-func DBKey(driver Driver, name string) string {
-	return string(driver) + "." + name
-}
-
-// DBRegistry is the database group exposed by the store: connections are looked up by DBKey and no caller
+// DbClient is the database group exposed by the store: connections are looked up by DBKey and no caller
 // needs to know which driver a key resolves to.
-type DBRegistry interface {
+type DbClient interface {
 	// DB returns the store registered under key.
 	DB(key string) (DBStore, bool)
 	// DBKeys lists every registered key, ordered alphabetically.

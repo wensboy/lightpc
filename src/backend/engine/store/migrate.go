@@ -33,7 +33,7 @@ type DBConfig struct {
 //
 // The document is read by the contract package, so this file only decides what a usable entry looks like: a name,
 // a driver this build links, and a DSN the adapter can resolve.
-func DBConfigs(entries []engineStore.ConnConfig) []DBConfig {
+func DBConfigs(entries []engineStore.SqlConfig) []DBConfig {
 	configs := make([]DBConfig, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Usable() {

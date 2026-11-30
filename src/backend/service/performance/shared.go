@@ -7,14 +7,14 @@ import (
 	servicePerformance "github.com/wensboy/lightpc/backend/domain/service/performance"
 )
 
-// refreshKey names the setting that paces the panel's own re-reads.
-const refreshKey = "general.performance.refreshInterval"
+const (
+	// refreshKey paces the panel's own re-reads.
+	refreshKey = "general.performance.refreshInterval"
 
-// defaultRefresh is what the panel uses when the document says nothing usable.
-//
-// A refresh that never happens would leave the panel frozen, which reads as a broken collector; one second matches the
-// log view and every collector's own default.
-const defaultRefresh = time.Second
+	// defaultRefresh is what the panel uses when the document says nothing usable. A refresh that never happens would
+	// leave the panel frozen, which reads as a broken collector.
+	defaultRefresh = time.Second
+)
 
 // shapeMetrics translates readings into what the interface renders.
 //

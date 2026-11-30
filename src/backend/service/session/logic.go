@@ -80,7 +80,7 @@ func (s *SessionService) Init(sCtx domainService.ServiceContext) error {
 		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing)
 	}
 
-	registry, ok := cast.As[engineStore.DBRegistry](engine)
+	registry, ok := cast.As[engineStore.DbClient](engine)
 	if !ok {
 		s.state = domainEngine.EngineError
 		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing)

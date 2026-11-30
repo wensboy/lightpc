@@ -5,11 +5,13 @@ import (
 	"fmt"
 )
 
-// metaName is the file every documentation directory carries.
-const metaName = "meta.json"
+const (
+	// metaName is the file every documentation directory carries.
+	metaName = "meta.json"
 
-// rootsKey names the configured documentation directories.
-const rootsKey = "default.runtime.services.docs"
+	// rootsKey names the configured documentation directories.
+	rootsKey = "default.runtime.services.docs"
+)
 
 // decodeMeta reads one meta.json.
 func decodeMeta(data []byte) (meta, error) {

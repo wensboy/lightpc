@@ -2,15 +2,16 @@ package notice
 
 import interError "github.com/wensboy/lightpc/backend/internal/error"
 
-// Error keys published when the notice engine initialises.
 const (
 	// ErrKeyInvalidArgument reports a notice without a title, or with a level the interface cannot render.
 	ErrKeyInvalidArgument = "error::engine.notice::invalid_argument"
+	// ErrKeyNotReady reports a start on an engine that is not ready, or a ring length the document never set.
+	ErrKeyNotReady = "error::engine.notice::not_ready"
 )
 
-// Errors lists every notice error published during Init.
 var Errors = []interError.Option{
 	{Key: ErrKeyInvalidArgument, Code: interError.ErrCodeInvalidParam, Msg: "notice: invalid argument"},
+	{Key: ErrKeyNotReady, Code: interError.ErrCodeOpFailed, Msg: "notice: engine is not ready"},
 }
 
 // Level is the severity a notice carries. It decides the icon and the colour the interface draws.

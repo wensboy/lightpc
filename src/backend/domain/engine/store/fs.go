@@ -3,22 +3,12 @@ package engineStore
 import (
 	"context"
 	"io/fs"
-	"time"
 
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
 )
 
-// FileInfo describes one entry below root.
-type FileInfo struct {
-	Path    string
-	Size    int64
-	Mode    fs.FileMode
-	ModTime time.Time
-	IsDir   bool
-}
-
-// FileStore is a synchronous file store with chroot semantics.
-type FileStore interface {
+// FsClient is a synchronous file store with chroot semantics.
+type FsClient interface {
 	// Get reads the whole content of path and reports ErrKeyNotFound when it is missing.
 	Get(ctx context.Context, path string) ([]byte, error)
 	// Put writes path and replaces existing content; it reports ErrKeyNotFound when the parent directory is missing.

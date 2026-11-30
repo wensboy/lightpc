@@ -27,7 +27,7 @@ func WithDB(db *sqlx.DB) SQLOption {
 	return func(s *SQL) { s.db = db }
 }
 
-// SQL implements engineStore.DBStore and engineStore.DBRegistry on top of sqlx.
+// SQL implements engineStore.DBStore and engineStore.DbClient on top of sqlx.
 //
 // One engine owns several connections: a driver may hold more than one database, so they are keyed by
 // "driver.name". The engine itself answers as the first registered connection, which keeps a single database
@@ -102,7 +102,7 @@ func (s *SQL) HasKey(key string) bool {
 	return found
 }
 
-// DB implements engineStore.DBRegistry: it resolves a connection by its key.
+// DB implements engineStore.DbClient: it resolves a connection by its key.
 func (s *SQL) DB(key string) (engineStore.DBStore, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -124,7 +124,7 @@ func (s *SQL) RawDB(key string) (*sqlx.DB, bool) {
 	return db, found
 }
 
-// DBKeys implements engineStore.DBRegistry: it lists every registered key.
+// DBKeys implements engineStore.DbClient: it lists every registered key.
 func (s *SQL) DBKeys() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -183,7 +183,13 @@ func (s *SQL) Init(eCtx domainEngine.EngineContext) error {
 
 // Start implements domainEngine.Engine. SQL serves requests synchronously, so it only moves the state.
 func (s *SQL) Start() error {
-	s.setState(domainEngine.EngineRunning)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineStore.ErrKeyNotReady).
+			Wrap(fmt.Errorf("sql is %s", s.state))
+	}
+	s.state = domainEngine.EngineRunning
 	return nil
 }
 

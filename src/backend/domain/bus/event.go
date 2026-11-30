@@ -24,10 +24,12 @@ const (
 	EventNoticeSend = "notice::send"
 )
 
-// UiEvents lists the bus events the interface re-renders from. Keeping the names in one place means a new
-// event is forwarded by adding a name, not by wiring another subscription in the layout.
-var UiEvents = []string{EventSettingChanged, EventSettingReloaded, EventSessionExpired, EventNoticeSend}
+var (
+	// UiEvents lists the bus events the interface re-renders from. Keeping the names in one place means a new
+	// event is forwarded by adding a name, not by wiring another subscription in the layout.
+	UiEvents = []string{EventSettingChanged, EventSettingReloaded, EventSessionExpired, EventNoticeSend}
 
-var EngineOpaqueEvents = []string{EventSettingReloaded, EventNoticeSend}
+	EngineOpaqueEvents = []string{EventSettingReloaded, EventNoticeSend}
 
-var ServiceOpaqueEvents = []string{EventSettingChanged, EventSessionExpired, EventNoticeSend}
+	ServiceOpaqueEvents = []string{EventSettingChanged, EventSessionExpired, EventNoticeSend}
+)

@@ -83,10 +83,14 @@ func (n *Notice) Init(eCtx domainEngine.EngineContext) error {
 	}
 
 	n.mu.Lock()
-	n.ectx = eCtx
 	if n.size <= 0 {
-		n.size = defaultBuf
+		n.mu.Unlock()
+		// A ring without a length is a document that never said how long it should be, and picking one here would hide
+		// that from whoever reads the configuration next.
+		return interError.Retrieve(engineNotice.ErrKeyNotReady).
+			Wrap(fmt.Errorf("notice ring length is unset"))
 	}
+	n.ectx = eCtx
 	n.ring = make([]engineNotice.Record, 0, n.size)
 	n.next = 0
 	n.closed = false
@@ -102,6 +106,10 @@ func (n *Notice) Init(eCtx domainEngine.EngineContext) error {
 func (n *Notice) Start() error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if n.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineNotice.ErrKeyNotReady).
+			Wrap(fmt.Errorf("notice engine is %s", n.state))
+	}
 	n.state = domainEngine.EngineRunning
 	return nil
 }

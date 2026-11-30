@@ -21,7 +21,7 @@ import (
 // keeps both the ordered list the reader shows and the version to directory lookup that Read needs; resolving
 // a version on every call would decode the same file again for no benefit.
 type HelpService struct {
-	fileStore engineStore.FileStore
+	fileStore engineStore.FsClient
 	roots     []string
 	versions  []serviceHelp.DocsVersionDto
 	byVersion map[string]string
@@ -49,7 +49,7 @@ func (s *HelpService) Init(sCtx domainService.ServiceContext) error {
 	if !found {
 		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(fmt.Errorf("engine %q is not ready", engineKey))
 	}
-	fileStore, ok := cast.As[engineStore.FileStore](engine)
+	fileStore, ok := cast.As[engineStore.FsClient](engine)
 	if !ok {
 		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(fmt.Errorf("engine %q is not a file store", engineKey))
 	}

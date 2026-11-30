@@ -1,6 +1,7 @@
 package engineLogImpl
 
 import (
+	"fmt"
 	"log/slog"
 	"path"
 	"sync"
@@ -100,6 +101,10 @@ func (pl *PatternLog) Init(eCtx domainEngine.EngineContext) error {
 func (pl *PatternLog) Start() error {
 	pl.mu.Lock()
 	defer pl.mu.Unlock()
+	if pl.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineLog.ErrKeyNotReady).
+			Wrap(fmt.Errorf("patternlog is %s", pl.state))
+	}
 	pl.state = domainEngine.EngineRunning
 	return nil
 }

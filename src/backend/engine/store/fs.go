@@ -19,8 +19,8 @@ import (
 )
 
 var (
-	_ engineStore.FileStore = (*FS)(nil)
-	_ domainEngine.Engine   = (*FS)(nil)
+	_ engineStore.FsClient = (*FS)(nil)
+	_ domainEngine.Engine  = (*FS)(nil)
 )
 
 // FSOption is a critical construction parameter for FS.
@@ -49,7 +49,7 @@ func WithDirMode(mode fs.FileMode) FSOption {
 	}
 }
 
-// FS implements engineStore.FileStore and confines every operation below root.
+// FS implements engineStore.FsClient and confines every operation below root.
 type FS struct {
 	root     string
 	fileMode fs.FileMode
@@ -104,7 +104,13 @@ func (f *FS) Init(eCtx domainEngine.EngineContext) error {
 
 // Start implements domainEngine.Engine. FS serves requests synchronously, so it only moves the state.
 func (f *FS) Start() error {
-	f.setState(domainEngine.EngineRunning)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.state != domainEngine.EngineReady {
+		return interError.Retrieve(engineStore.ErrKeyNotReady).
+			Wrap(fmt.Errorf("fs is %s", f.state))
+	}
+	f.state = domainEngine.EngineRunning
 	return nil
 }
 
@@ -155,7 +161,7 @@ func (f *FS) Validate() error {
 	return nil
 }
 
-// Get implements engineStore.FileStore.Get.
+// Get implements engineStore.FsClient.Get.
 func (f *FS) Get(ctx context.Context, p string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -182,7 +188,7 @@ func (f *FS) Get(ctx context.Context, p string) ([]byte, error) {
 	return data, nil
 }
 
-// Put implements engineStore.FileStore.Put.
+// Put implements engineStore.FsClient.Put.
 func (f *FS) Put(ctx context.Context, p string, data []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -201,7 +207,7 @@ func (f *FS) Put(ctx context.Context, p string, data []byte) error {
 	return mapFSErr(os.WriteFile(abs, data, fileMode))
 }
 
-// Delete implements engineStore.FileStore.Delete.
+// Delete implements engineStore.FsClient.Delete.
 func (f *FS) Delete(ctx context.Context, p string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -220,7 +226,7 @@ func (f *FS) Delete(ctx context.Context, p string) error {
 	return mapFSErr(os.Remove(abs))
 }
 
-// Stat implements engineStore.FileStore.Stat.
+// Stat implements engineStore.FsClient.Stat.
 func (f *FS) Stat(ctx context.Context, p string) (engineStore.FileInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return engineStore.FileInfo{}, err
@@ -260,7 +266,7 @@ func (f *FS) Stat(ctx context.Context, p string) (engineStore.FileInfo, error) {
 	}, nil
 }
 
-// List implements engineStore.FileStore.List.
+// List implements engineStore.FsClient.List.
 func (f *FS) List(ctx context.Context, prefix string) ([]engineStore.FileInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -335,7 +341,7 @@ func (f *FS) List(ctx context.Context, prefix string) ([]engineStore.FileInfo, e
 	return out, nil
 }
 
-// MkdirAll implements engineStore.FileStore.MkdirAll.
+// MkdirAll implements engineStore.FsClient.MkdirAll.
 func (f *FS) MkdirAll(ctx context.Context, p string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -354,7 +360,7 @@ func (f *FS) MkdirAll(ctx context.Context, p string) error {
 	return mapFSErr(os.MkdirAll(abs, dirMode))
 }
 
-// Close implements engineStore.FileStore.Close and is idempotent.
+// Close implements engineStore.FsClient.Close and is idempotent.
 func (f *FS) Close() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -115,14 +115,6 @@ func Unwrap(engine Engine) Engine {
 	}
 }
 
-// callHook runs hook with engine when the hook is set.
-func callHook(hook func(Engine) error, engine Engine) error {
-	if hook != nil {
-		return hook(engine)
-	}
-	return nil
-}
-
 // EngineDep composes the dependency key of an engine with the same algorithm the registry uses.
 // An empty group yields an empty key, an empty name yields the group, otherwise it is group.name.
 func EngineDep(group, name string) string {
@@ -134,4 +126,12 @@ func EngineDep(group, name string) string {
 	default:
 		return group + "." + name
 	}
+}
+
+// callHook runs hook with engine when the hook is set.
+func callHook(hook func(Engine) error, engine Engine) error {
+	if hook != nil {
+		return hook(engine)
+	}
+	return nil
 }

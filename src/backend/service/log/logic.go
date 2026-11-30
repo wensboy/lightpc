@@ -80,7 +80,7 @@ func (s *LogService) Init(sCtx domainService.ServiceContext) error {
 			Wrap(fmt.Errorf("engine %q is not ready", engineKey))
 	}
 
-	registry, ok := cast.As[engineStore.DBRegistry](engine)
+	registry, ok := cast.As[engineStore.DbClient](engine)
 	if !ok {
 		return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
 			Wrap(fmt.Errorf("engine %q is not a database registry", engineKey))

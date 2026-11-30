@@ -4,26 +4,27 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+	"time"
 
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
-// Error keys published by the store engines during Init.
 const (
 	ErrKeyNotFound = "error::engine.store::not_found"
 	ErrKeyExist    = "error::engine.store::already_exists"
 	ErrKeyInvalid  = "error::engine.store::invalid_argument"
 	ErrKeyEscape   = "error::engine.store::path_escapes_root"
 	ErrKeyClosed   = "error::engine.store::closed"
+	// ErrKeyNotReady reports a start on an engine that is not ready.
+	ErrKeyNotReady = "error::engine.store::not_ready"
 	// ErrKeyReadOnly reports a write against a path served from an embedded file system.
 	ErrKeyReadOnly = "error::engine.store::read_only"
 	// ErrKeyUnsupportedCommand reports a command type the dispatcher does not know.
 	ErrKeyUnsupportedCommand = "error::engine.store::unsupported_command"
 )
 
-// Errors lists every store error published when a store engine initialises.
-// Kind is resolved from the application error context at registration time.
 var Errors = []interError.Option{
+	{Key: ErrKeyNotReady, Code: interError.ErrCodeOpFailed, Msg: "store: engine is not ready"},
 	{Key: ErrKeyNotFound, Code: interError.ErrCodeNotExist, Msg: "store: not found"},
 	{Key: ErrKeyExist, Code: interError.ErrCodeOpDenied, Msg: "store: already exists"},
 	{Key: ErrKeyInvalid, Code: interError.ErrCodeUnknown, Msg: "store: invalid argument"},
@@ -47,16 +48,25 @@ type FsConfig struct {
 	DirMode  string `json:"dirMode"`
 }
 
-// DbConfig maps runtime.engines.store.db.
-type DbConfig struct {
-	SQL []ConnConfig `json:"sql"`
+// FileInfo describes one entry below root.
+type FileInfo struct {
+	Path    string
+	Size    int64
+	Mode    fs.FileMode
+	ModTime time.Time
+	IsDir   bool
 }
 
-// ConnConfig maps one entry of runtime.engines.store.db.sql.
+// DbConfig maps runtime.engines.store.db.
+type DbConfig struct {
+	SQL []SqlConfig `json:"sql"`
+}
+
+// SqlConfig maps one entry of runtime.engines.store.db.sql.
 //
 // Options and Migrations are fixed lists, so they decode as themselves. Nothing here is narrowed by a runtime choice:
 // the shape of a connection does not depend on another field of the same entry.
-type ConnConfig struct {
+type SqlConfig struct {
 	Name       string   `json:"name"`
 	Driver     string   `json:"driver"`
 	Skipped    bool     `json:"skipped"`
@@ -69,7 +79,7 @@ type ConnConfig struct {
 //
 // The check is a conversion of the config into a decision, not a read: nothing here touches the document, and the
 // caller still decides what to do with an entry that fails.
-func (c ConnConfig) Usable() bool {
+func (c SqlConfig) Usable() bool {
 	if c.Name == "" || c.Dsn == "" || c.Skipped {
 		return false
 	}
@@ -89,4 +99,16 @@ func ParseMode(text string) fs.FileMode {
 		return 0
 	}
 	return fs.FileMode(mode)
+}
+
+// DriverOf narrows a configured string, reporting false when the name is unknown.
+func DriverOf(value string) (Driver, bool) {
+	driver := Driver(value)
+	return driver, driver.Valid()
+}
+
+// DBKey composes the lookup key of one connection. A driver may hold several databases, so the name is part
+// of the key and "driver.name" is what callers pass to DB.
+func DBKey(driver Driver, name string) string {
+	return string(driver) + "." + name
 }

@@ -2,15 +2,6 @@ package serviceSessionImpl
 
 import "database/sql"
 
-// The three dao structs below mirror the tables column for column.
-//
-// Every column of a row is present, including the ones the current flow does not read: the struct is the single
-// description of a table, so a column added by a migration has exactly one place to land and a reader never has
-// to cross reference the SQL to know what a row holds.
-//
-// A nullable column is held as sql.Null* rather than a pointer: the value comes from database/sql, and keeping
-// the wrapper means the scan needs no conversion step.
-
 // UserDao maps a row of users.
 type UserDao struct {
 	ID        int64         `json:"id" db:"id"`

@@ -13,18 +13,17 @@ const (
 	ModeWriteOnly
 	// ModeReadWrite allows both.
 	ModeReadWrite
-)
 
-// Error keys published when the settings engine initialises.
-const (
 	ErrKeyLayerUnknown  = "error::engine.setting::unknown_layer"
 	ErrKeyLayerReadOnly = "error::engine.setting::read_only_layer"
+	// ErrKeyNotReady reports a start on an engine that is not ready.
+	ErrKeyNotReady = "error::engine.setting::not_ready"
 )
 
-// Errors lists every setting error published during Init.
 var Errors = []interError.Option{
 	{Key: ErrKeyLayerUnknown, Code: interError.ErrCodeNotExist, Msg: "setting: unknown layer"},
 	{Key: ErrKeyLayerReadOnly, Code: interError.ErrCodeOpDenied, Msg: "setting: layer is read only"},
+	{Key: ErrKeyNotReady, Code: interError.ErrCodeOpFailed, Msg: "setting: engine is not ready"},
 }
 
 // Mode controls how a layer may be used. The zero value is intentionally invalid.

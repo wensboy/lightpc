@@ -160,6 +160,15 @@ func (s *Setting) Init(eCtx domainEngine.EngineContext) error {
 
 // Start implements domainEngine.Engine. Setting serves lookups synchronously, so it only moves the state.
 func (s *Setting) Start() error {
+	s.mu.Lock()
+	if s.state != domainEngine.EngineReady {
+		state := s.state
+		s.mu.Unlock()
+		return interError.Retrieve(engineSetting.ErrKeyNotReady).
+			Wrap(fmt.Errorf("setting engine is %s", state))
+	}
+	s.mu.Unlock()
+
 	s.watchFlush()
 
 	s.mu.Lock()
@@ -478,14 +487,14 @@ func (s *Setting) stopWatches() {
 }
 
 // fileStore resolves the file store dependency through the engine context.
-func (s *Setting) fileStore() (engineStore.FileStore, bool) {
+func (s *Setting) fileStore() (engineStore.FsClient, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	engine, found := s.ectx.Engines[domainEngine.StoreFs]
 	if !found {
 		return nil, false
 	}
-	return cast.As[engineStore.FileStore](engine)
+	return cast.As[engineStore.FsClient](engine)
 }
 
 // notify publishes a single key change on the engine bus.
