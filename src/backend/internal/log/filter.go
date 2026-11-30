@@ -6,12 +6,21 @@ import (
 	"sync"
 )
 
+var _ Filter[int] = FilterFunc[int](nil)
+
 // FilterFunc narrows a record list.
 //
 // This is the middleware form: the parameters a filter acts on come from the closure that built it or from the context
 // that reaches it, and the filter itself holds nothing. It reads well for a filter whose parameters never change while
 // records are being read, and poorly for one that has to be reconfigured while the panel is open.
 type FilterFunc[T any] func(context.Context, []T) []T
+
+func (fn FilterFunc[T]) Retrieve(records []T) ([]T, error) {
+	if fn == nil {
+		return nil, fmt.Errorf("log filter: no function to apply")
+	}
+	return fn(context.Background(), records), nil
+}
 
 // FuncChain applies filter functions in order.
 //
@@ -26,8 +35,8 @@ func NewFuncChain[T any](filters ...FilterFunc[T]) *FuncChain[T] {
 	return &FuncChain[T]{filters: append([]FilterFunc[T](nil), filters...)}
 }
 
-// Then returns a chain with filters appended, leaving the receiver untouched so a shared prefix stays shared.
-func (c *FuncChain[T]) Then(filters ...FilterFunc[T]) *FuncChain[T] {
+// Append returns a chain with filters added at the end, leaving the receiver untouched so a shared prefix stays shared.
+func (c *FuncChain[T]) Append(filters ...FilterFunc[T]) *FuncChain[T] {
 	combined := make([]FilterFunc[T], 0, len(c.filters)+len(filters))
 	combined = append(combined, c.filters...)
 	combined = append(combined, filters...)
@@ -45,12 +54,12 @@ func (c *FuncChain[T]) Retrieve(ctx context.Context, records []T) []T {
 	return records
 }
 
-// Bind turns a parameterised filter into a FilterFunc.
+// FilterFn turns a parameterised filter into a FilterFunc.
 //
 // It is the only bridge the middleware form needs: a filter is written once against its parameters, and binding them
 // produces the closure the chain holds. Rebuilding the chain is how a parameter changes; that is why this form is a poor
 // fit for a value edited while records are being read.
-func Bind[T any, P any](fn func(P, []T) []T, params P) FilterFunc[T] {
+func FilterFn[T any, P any](fn func(P, []T) []T, params P) FilterFunc[T] {
 	return func(_ context.Context, records []T) []T {
 		return fn(params, records)
 	}
@@ -75,8 +84,8 @@ func NewFilterChain[T any](filters ...Filter[T]) *FilterChain[T] {
 	return &FilterChain[T]{filters: append([]Filter[T](nil), filters...)}
 }
 
-// Then returns a chain with filters appended, leaving the receiver untouched.
-func (c *FilterChain[T]) Then(filters ...Filter[T]) *FilterChain[T] {
+// Append returns a chain with filters added at the end, leaving the receiver untouched.
+func (c *FilterChain[T]) Append(filters ...Filter[T]) *FilterChain[T] {
 	combined := make([]Filter[T], 0, len(c.filters)+len(filters))
 	combined = append(combined, c.filters...)
 	combined = append(combined, filters...)
@@ -134,25 +143,4 @@ func (f *BoundFilter[T, P]) Retrieve(records []T) ([]T, error) {
 		return nil, fmt.Errorf("log filter: no function to apply")
 	}
 	return f.fn(f.Params(), records)
-}
-
-// AsFilter adapts a FilterFunc so the two forms can sit in one chain.
-//
-// The context a FilterFunc reads is not available through Filter, so the adapter passes a background one. A function that
-// needs a deadline or a value has to be used through FuncChain, where the caller's context is the one it receives.
-func AsFilter[T any](fn FilterFunc[T]) Filter[T] {
-	return &funcFilter[T]{fn: fn}
-}
-
-// funcFilter is the adapter AsFilter answers with.
-type funcFilter[T any] struct {
-	fn FilterFunc[T]
-}
-
-// Retrieve implements Filter.
-func (f *funcFilter[T]) Retrieve(records []T) ([]T, error) {
-	if f.fn == nil {
-		return nil, fmt.Errorf("log filter: no function to apply")
-	}
-	return f.fn(context.Background(), records), nil
 }

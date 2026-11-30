@@ -21,8 +21,8 @@ func keepMatching(prefix string, records []string) []string {
 func TestFuncChainAppliesInOrder(t *testing.T) {
 	// The second filter only sees what the first kept, so the order decides the result.
 	chain := NewFuncChain(
-		Bind(keepMatching, "a"),
-		Bind(keepMatching, "ab"),
+		FilterFn(keepMatching, "a"),
+		FilterFn(keepMatching, "ab"),
 	)
 
 	kept := chain.Retrieve(context.Background(), []string{"ab", "ac", "b"})
@@ -33,8 +33,8 @@ func TestFuncChainAppliesInOrder(t *testing.T) {
 
 func TestFuncChainThenLeavesTheReceiverUntouched(t *testing.T) {
 	// A shared prefix stays shared: the base chain keeps answering as it did.
-	base := NewFuncChain(Bind(keepMatching, "a"))
-	narrowed := base.Then(Bind(keepMatching, "ab"))
+	base := NewFuncChain(FilterFn(keepMatching, "a"))
+	narrowed := base.Append(FilterFn(keepMatching, "ab"))
 
 	records := []string{"ab", "ac"}
 	if kept := base.Retrieve(context.Background(), records); len(kept) != 2 {
@@ -49,7 +49,7 @@ func TestFuncChainStopsWhenTheContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	chain := NewFuncChain(Bind(keepMatching, "a"))
+	chain := NewFuncChain(FilterFn(keepMatching, "a"))
 	kept := chain.Retrieve(ctx, []string{"ab", "ac"})
 
 	// Nothing further is applied, and what arrived is handed back as it came: a caller that cancelled is about to throw
@@ -86,9 +86,9 @@ func TestFilterChainStopsAtTheFirstFailure(t *testing.T) {
 	})
 
 	chain := NewFilterChain[string](
-		AsFilter(Bind(keepMatching, "a")),
+		FilterFn(keepMatching, "a"),
 		failing,
-		AsFilter(Bind(keepMatching, "ab")),
+		FilterFn(keepMatching, "ab"),
 	)
 
 	if _, err := chain.Retrieve([]string{"ab"}); err == nil {
@@ -96,8 +96,10 @@ func TestFilterChainStopsAtTheFirstFailure(t *testing.T) {
 	}
 }
 
-func TestAsFilterAdaptsAFunction(t *testing.T) {
-	filter := AsFilter(Bind(keepMatching, "a"))
+func TestAFilterFuncAnswersTheInterface(t *testing.T) {
+	// The middleware form needs no adapter: a function already satisfies Filter, which is what lets both forms sit in one
+	// chain without a wrapper.
+	var filter Filter[string] = FilterFn(keepMatching, "a")
 
 	kept, err := filter.Retrieve([]string{"ab", "b"})
 	if err != nil {
@@ -106,4 +108,37 @@ func TestAsFilterAdaptsAFunction(t *testing.T) {
 	if len(kept) != 1 || kept[0] != "ab" {
 		t.Fatalf("kept = %v", kept)
 	}
+}
+
+func TestBoundFilterIsSafeToReconfigureWhileReading(t *testing.T) {
+	// The panel reads on a timer while the settings dialog writes the parameters; that is the one concurrency this file
+	// has to survive, so it is exercised rather than argued about.
+	filter := NewBoundFilter("a", func(prefix string, records []string) ([]string, error) {
+		return keepMatching(prefix, records), nil
+	})
+
+	records := []string{"ab", "b", "ac"}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+		prefixes := []string{"a", "b"}
+		for index := 0; ; index++ {
+			select {
+			case <-stop:
+				return
+			default:
+				filter.Set(prefixes[index%len(prefixes)])
+			}
+		}
+	}()
+
+	for range 200 {
+		if _, err := filter.Retrieve(records); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(stop)
+	<-done
 }
