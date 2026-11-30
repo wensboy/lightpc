@@ -52,7 +52,7 @@
 6. 用于查找值的 key 可以是字面字符串；不用于查找的 key（如事件名）应集中为常量。
 7. 每当 `data/conf/*.json` 变更，都要校验配置与 schema 同步并更新 schema。
 8. `backend/engine/` 下的结构体用空行分隔基础字段与核心字段：核心字段自上而下，基础字段自下而上。
-9. 单个源文件内的声明自上而下按 `[const, var, type, exported_obj, unexported_obj]` 排列；`type` 与其方法相邻，可与 `exported_obj` 交错。
+9. 单个源文件内的声明自上而下按 `[const, var, type, exported_obj, unexported_obj]` 排列；`type` 与其方法相邻，可与 `exported_obj` 交错。这一顺序服务于阅读，不是验收条件：不必为凑齐次序搬动互不相关的声明，但同一概念的定义——常量、类型、其方法与选项——必须相邻。
 10. 引擎配置声明的所有基于协议的资源都通过 `store.fs` 解析，例如 `embed://<path>`。
 11. 数据库按 `driver.name` 注册并暴露，重复 key 的检查必须在打开连接之前——文件型驱动的打开动作本身就会创建文件。
 12. 驱动名在 `domain/engine/store/db.go` 用枚举声明；未在代码枚举中的条目跳过并告警，不视为致命错误。
