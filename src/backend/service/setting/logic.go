@@ -28,7 +28,7 @@ func NewSettingService() *SettingService {
 // SettingService hands the settings schema and its aggregated values to the front end.
 type SettingService struct {
 	fileStore  engineStore.FsClient
-	setting    engineSetting.Setting
+	setting    engineSetting.Client
 	schemaPath string
 	appCtx     *domainContext.AppContext
 	// bus is the service bus. An ordinary setting is announced here rather than on the engine bus, so a change that
@@ -56,7 +56,7 @@ func (s *SettingService) Init(sCtx domainService.ServiceContext) error {
 	if !found {
 		return interError.Retrieve(engineSetting.ErrKeyLayerUnknown).Wrap(fmt.Errorf("engine %q is not ready", settingKey))
 	}
-	instance, ok := cast.As[engineSetting.Setting](settingEngine)
+	instance, ok := cast.As[engineSetting.Client](settingEngine)
 	if !ok {
 		return interError.Retrieve(engineSetting.ErrKeyLayerUnknown).Wrap(fmt.Errorf("engine %q is not a setting engine", settingKey))
 	}

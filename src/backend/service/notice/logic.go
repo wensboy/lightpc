@@ -76,7 +76,7 @@ func (s *NoticeService) Init(sCtx domainService.ServiceContext) error {
 		return interError.Retrieve(serviceNotice.ErrKeySettingMissing).
 			Wrap(fmt.Errorf("engine %q is not ready", settingKey))
 	}
-	settings, ok := cast.As[engineSetting.Setting](settingEngine)
+	settings, ok := cast.As[engineSetting.Client](settingEngine)
 	if !ok {
 		return interError.Retrieve(serviceNotice.ErrKeySettingMissing).
 			Wrap(fmt.Errorf("engine %q is not a settings engine", settingKey))

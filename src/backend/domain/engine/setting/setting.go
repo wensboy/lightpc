@@ -20,13 +20,13 @@ type Entry[T any] struct {
 	Value T
 }
 
-// Setting is the layered settings centre of the application, comparable to an editor's user
+// Client is the layered settings centre of the application, comparable to an editor's user
 // settings: several layers contribute values for the same key and the highest priority one wins.
 //
 // Values differ between keys and cannot be typed at compile time, so contributions travel as any.
 // Every element returned by Layered or Resolve is an Entry[T]; callers cast it back with the shape
 // they wrote. Resolving the payload itself is the caller's job, not the engine's.
-type Setting interface {
+type Client interface {
 	// Layers lists the registered layers in ascending priority.
 	Layers() []Layer
 	// Layered returns every contribution of key in ascending priority.

@@ -80,7 +80,7 @@ func (s *PerformanceService) Init(sCtx domainService.ServiceContext) error {
 		return interError.Retrieve(servicePerformance.ErrKeySettingMissing).
 			Wrap(fmt.Errorf("engine %q is not ready", settingKey))
 	}
-	settings, ok := cast.As[engineSetting.Setting](settingEngine)
+	settings, ok := cast.As[engineSetting.Client](settingEngine)
 	if !ok {
 		return interError.Retrieve(servicePerformance.ErrKeySettingMissing).
 			Wrap(fmt.Errorf("engine %q is not a settings engine", settingKey))
