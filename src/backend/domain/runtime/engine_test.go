@@ -23,7 +23,9 @@ type stubEngine struct {
 	stopErr  error
 }
 
-func (s *stubEngine) Group() string                   { return s.group }
+func (s *stubEngine) Group() string { return s.group }
+
+func (s *stubEngine) Resource(key string) (any, bool) { return nil, false }
 func (s *stubEngine) Name() string                    { return s.name }
 func (s *stubEngine) Deps() []string                  { return s.deps }
 func (s *stubEngine) State() domainEngine.EngineState { return s.state }

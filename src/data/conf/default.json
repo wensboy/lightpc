@@ -12,15 +12,21 @@
     "runtime": {
         "engines": {
             "store": {
-                "root": "local://~/.config/lightpc/",
                 "fs": {
-                    "fileMode": "0o644",
-                    "dirMode": "0o755"
+                    "chroots": [
+                        {
+                            "name": "userConfigDir.chroots.fs.store.engines",
+                            "path": "local://~/.config/lightpc/",
+                            "fileMode": "0o644",
+                            "dirMode": "0o755"
+                        }
+                    ],
+                    "root": "userConfigDir.chroots.fs.store.engines"
                 },
                 "db": {
                     "sql": [
                         {
-                            "name": "dev_sqlite",
+                            "name": "devSqlite.sql.db.store.engines",
                             "driver": "sqlite3",
                             "skipped": false,
                             "dsn": "sqlite://~/.config/lightpc/db/dev.db",
@@ -35,7 +41,7 @@
                             ]
                         },
                         {
-                            "name": "dev_sqlite",
+                            "name": "devSqlite.sql.db.store.engines",
                             "driver": "sqlite3",
                             "skipped": false,
                             "dsn": "sqlite://~/.config/lightpc/db/dev_1.db",
@@ -50,7 +56,7 @@
                             ]
                         },
                         {
-                            "name": "dev_maria",
+                            "name": "devMaria.sql.db.store.engines",
                             "driver": "mysql",
                             "skipped": true,
                             "dsn": "mysql://user:password@tcp(127.0.0.1:3306)/lightpc",
@@ -70,7 +76,7 @@
                 "direct": [],
                 "fanout": [
                     {
-                        "name": "dev.file",
+                        "name": "devFile.fanout.log.engines",
                         "level": "debug",
                         "handler": "file",
                         "output": [
@@ -85,7 +91,7 @@
                         ]
                     },
                     {
-                        "name": "dev.console",
+                        "name": "devConsole.fanout.log.engines",
                         "level": "debug",
                         "handler": "console",
                         "output": [
@@ -99,7 +105,7 @@
                         ]
                     },
                     {
-                        "name": "dev.db",
+                        "name": "devDb.fanout.log.engines",
                         "level": "debug",
                         "handler": "database",
                         "output": [
@@ -108,7 +114,7 @@
                                     "type": "json",
                                     "enableSource": false
                                 },
-                                "path": "sqlite3.dev_sqlite"
+                                "path": "ref://sqlite3.devSqlite.sql.db.store.engines"
                             }
                         ]
                     }
@@ -192,7 +198,7 @@
                 "limit": 1024,
                 "filters": [
                     {
-                        "name": "level.filter.log",
+                        "name": "level.filter.log.services",
                         "enable": true,
                         "bindParams": {
                             "levels": [
@@ -204,7 +210,7 @@
                         }
                     },
                     {
-                        "name": "rigexp.filter.log",
+                        "name": "rigexp.filter.log.services",
                         "enable": true,
                         "bindParams": {
                             "text": ""

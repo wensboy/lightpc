@@ -20,7 +20,7 @@ type Resource struct {
 
 // NewResource parses value into a Resource.
 func NewResource(value string) (Resource, error) {
-	parsed, err := ParseValue(value)
+	parsed, err := ParsePath(value)
 	if err != nil {
 		return Resource{}, err
 	}
@@ -52,9 +52,18 @@ func (r Resource) IsLocal() bool {
 	return scheme == "" || scheme == SchemeLocal
 }
 
-// Path returns the path the caller acts on, resolved according to the scheme: a local target is expanded and made
+// IsSqlite reports whether the resource names a sqlite database.
+func (r Resource) IsSqlite() bool { return r.Scheme() == SchemeSQLite }
+
+// IsMysql reports whether the resource names a mysql database.
+func (r Resource) IsMysql() bool { return r.Scheme() == SchemeMySQL }
+
+// IsRef reports whether the resource is a reference to an instance held by another engine rather than a location.
+func (r Resource) IsRef() bool { return r.Scheme() == SchemaRef }
+
+// FsPath returns the path the caller acts on, resolved according to the scheme: a local target is expanded and made
 // absolute, an embedded one is slash separated without a leading slash, which is what fs.FS expects.
-func (r Resource) Path() (string, error) {
+func (r Resource) FsPath() (string, error) {
 	switch {
 	case r.IsEmbed():
 		body := strings.TrimPrefix(r.u.Path, "/")
@@ -110,7 +119,7 @@ func (r Resource) Join(relative string) Resource {
 // store root is always on disk. The second result is false when r escapes root, which is what keeps a hand
 // edited document from reaching outside the store.
 func (r Resource) Relative(root string) (string, bool) {
-	resolved, err := r.Path()
+	resolved, err := r.FsPath()
 	if err != nil {
 		return "", false
 	}
@@ -143,17 +152,22 @@ func (r Resource) DSN() (string, error) {
 	}
 }
 
-// DatabaseFile reports the file a sqlite database lives at, and false for any other scheme: a remote database has
-// no file for the caller to create a directory for.
-func (r Resource) DatabaseFile() (string, bool) {
-	if r.Scheme() != SchemeSQLite {
-		return "", false
+// ResourceRef returns the key a ref resource points at.
+//
+// The body is the key: a resource is addressed as "<instance>.<layer>.<layer>", and a separator inside the name would
+// make two different keys read the same. The check is therefore about the value, not about reaching anything.
+func (r Resource) ResourceRef() (string, error) {
+	if !r.IsRef() {
+		return "", fmt.Errorf("config: %q is not a ref resource", r.String())
 	}
-	file, err := r.DSN()
-	if err != nil {
-		return "", false
+	key := strings.TrimPrefix(r.u.Path, "/")
+	if key == "" {
+		return "", fmt.Errorf("config: %q carries an empty ref", r.String())
 	}
-	return file, true
+	if strings.Contains(key, "/") {
+		return "", fmt.Errorf("config: ref %q carries a separator", key)
+	}
+	return key, nil
 }
 
 // localPath expands a leading ~ and makes the result absolute.

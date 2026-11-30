@@ -62,6 +62,14 @@ func NewDirectLog(opts ...DirectOption) *DirectLog {
 }
 
 // Group implements domainEngine.Engine.
+// Resource implements domainEngine.Engine.
+//
+// Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
+// which engine holds what; when one of them does hold addresses, only that implementation changes.
+func (dl *DirectLog) Resource(key string) (any, bool) {
+	return nil, false
+}
+
 func (dl *DirectLog) Group() string { return domainEngine.GroupLog }
 
 // Name implements domainEngine.Engine.

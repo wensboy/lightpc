@@ -145,6 +145,14 @@ func (s *SQL) DriverOf(key string) (engineStore.Driver, bool) {
 }
 
 // Group implements domainEngine.Engine.
+// Resource implements domainEngine.Engine.
+//
+// Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
+// which engine holds what; when one of them does hold addresses, only that implementation changes.
+func (s *SQL) Resource(key string) (any, bool) {
+	return nil, false
+}
+
 func (s *SQL) Group() string { return domainEngine.GroupStore }
 
 // Name implements domainEngine.Engine.

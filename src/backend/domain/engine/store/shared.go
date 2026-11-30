@@ -37,13 +37,24 @@ var Errors = []interError.Option{
 // Config maps runtime.engines.store completely: the root the file store is chrooted to, the modes it applies, and
 // every connection the database store opens.
 type Config struct {
-	Root string   `json:"root"`
-	Fs   FsConfig `json:"fs"`
-	Db   DbConfig `json:"db"`
+	Fs FsConfig `json:"fs"`
+	Db DbConfig `json:"db"`
 }
 
 // FsConfig maps runtime.engines.store.fs.
 type FsConfig struct {
+	// Root names the chroot the engine serves until something switches it. It is a name from Chroots, not a path: the
+	// document may declare several directories and point at one of them.
+	Root string `json:"root"`
+	// Chroots each name one directory the engine may serve, and the name is what a caller addresses it by: a resource
+	// is reached as "<instance>.<path of the declaration>", so the name is the entry point rather than a label.
+	Chroots []ChrootConfig `json:"chroots"`
+}
+
+// ChrootConfig maps one entry of runtime.engines.store.fs.chroots.
+type ChrootConfig struct {
+	Name     string `json:"name"`
+	Path     string `json:"path"`
 	FileMode string `json:"fileMode"`
 	DirMode  string `json:"dirMode"`
 }

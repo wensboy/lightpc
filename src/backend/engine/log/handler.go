@@ -89,7 +89,7 @@ func fileTarget(path, name string) (string, bool) {
 		return "", false
 	}
 
-	filePath, err := resource.Path()
+	filePath, err := resource.FsPath()
 	if err != nil {
 		slog.Default().Warn("log output skipped", "path", path, "err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 		return "", false

@@ -76,13 +76,14 @@ func (c DBConfig) DSNString() (string, error) {
 	return dsn + separator + strings.Join(c.Options, "&"), nil
 }
 
-// DatabaseFile reports the file the database lives at, and whether there is one at all.
-func (c DBConfig) DatabaseFile() (string, bool) {
+// IsSqlite reports whether the connection names a sqlite database, which is the only driver whose target is a file the
+// caller has to make room for.
+func (c DBConfig) IsSqlite() bool {
 	resource, err := c.resource()
 	if err != nil {
-		return "", false
+		return false
 	}
-	return resource.DatabaseFile()
+	return resource.IsSqlite()
 }
 
 // resource resolves the configured dsn once, so both accessors read the same value the same way.
@@ -97,16 +98,18 @@ func (c DBConfig) resource() (config.Resource, error) {
 // OpenDB opens the pool for one entry. The parent directory is created because a sqlite database is a file
 // the first launch has to be able to write.
 func OpenDB(cfg DBConfig) (*sqlx.DB, error) {
-	if file, found := cfg.DatabaseFile(); found {
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			return nil, fmt.Errorf("create db directory: %w", err)
-		}
-	}
-
 	dsn, err := cfg.DSNString()
 	if err != nil {
 		return nil, err
 	}
+
+	// Only sqlite names a file, and a file needs its directory before the driver can create it.
+	if cfg.IsSqlite() {
+		if err := os.MkdirAll(filepath.Dir(dsn), 0o755); err != nil {
+			return nil, fmt.Errorf("create db directory: %w", err)
+		}
+	}
+
 	db, err := sqlx.Connect(string(cfg.Driver), dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", cfg.Name, err)
@@ -215,7 +218,7 @@ func migrationPath(entry string) (string, bool) {
 	if err != nil || !resource.IsEmbed() {
 		return "", false
 	}
-	relative, err := resource.Path()
+	relative, err := resource.FsPath()
 	if err != nil {
 		return "", false
 	}

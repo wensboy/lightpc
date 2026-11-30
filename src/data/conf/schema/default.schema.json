@@ -73,8 +73,8 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                                "root",
-                                "fs"
+                                "fs",
+                                "db"
                             ],
                             "properties": {
                                 "root": {
@@ -85,19 +85,53 @@
                                 },
                                 "fs": {
                                     "type": "object",
+                                    "description": "The directories the store may serve. Every entry is named, and root picks the one the engine starts on; a caller addresses a directory by that name rather than by its path.",
                                     "additionalProperties": false,
                                     "required": [
-                                        "fileMode",
-                                        "dirMode"
+                                        "chroots",
+                                        "root"
                                     ],
                                     "properties": {
-                                        "fileMode": {
-                                            "type": "string",
-                                            "pattern": "^0o[0-7]{3}$"
+                                        "chroots": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "name",
+                                                    "path",
+                                                    "fileMode",
+                                                    "dirMode"
+                                                ],
+                                                "properties": {
+                                                    "name": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "pattern": "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$",
+                                                        "description": "The instance name, written <instance>.<path of the declaration, reversed>."
+                                                    },
+                                                    "path": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "pattern": "^local://.+",
+                                                        "description": "The directory, expressed as a local:// resource path."
+                                                    },
+                                                    "fileMode": {
+                                                        "type": "string",
+                                                        "pattern": "^0o[0-7]{3}$"
+                                                    },
+                                                    "dirMode": {
+                                                        "type": "string",
+                                                        "pattern": "^0o[0-7]{3}$"
+                                                    }
+                                                }
+                                            }
                                         },
-                                        "dirMode": {
+                                        "root": {
                                             "type": "string",
-                                            "pattern": "^0o[0-7]{3}$"
+                                            "minLength": 1,
+                                            "description": "The name of the chroot the engine serves until something switches it. The engine opens it after every chroot is mounted, so this is a reference into chroots rather than a path of its own."
                                         }
                                     }
                                 },

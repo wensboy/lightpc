@@ -12,9 +12,10 @@ const (
 	SchemeEmbed  = "embed"
 	SchemeSQLite = "sqlite"
 	SchemeMySQL  = "mysql"
+	SchemaRef    = "ref"
 )
 
-// ParseValue resolves a resource value into a standard url.
+// ParsePath resolves a resource value into a standard url.
 //
 // net/url owns the parsing, so a value is read the way RFC 3986 describes it rather than by a private rule set:
 // the document is the convention, this function only follows it.
@@ -22,7 +23,7 @@ const (
 // The document always writes "<scheme>://<path>", while authority syntax would turn the first path segment into
 // a host. The separator is therefore folded to ":/" before parsing, which keeps the whole path in Path for both
 // schemes and leaves a value without a scheme untouched.
-func ParseValue(value string) (*url.URL, error) {
+func ParsePath(value string) (*url.URL, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return nil, fmt.Errorf("config: empty resource value")

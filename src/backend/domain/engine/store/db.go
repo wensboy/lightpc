@@ -123,6 +123,8 @@ func (d Driver) Valid() bool {
 
 // DbClient is the database group exposed by the store: connections are looked up by DBKey and no caller
 // needs to know which driver a key resolves to.
+// Kept until Resource can also list: the interface answers one key, while a caller here needs the set of registered
+// names to offer a choice of database.
 type DbClient interface {
 	// DB returns the store registered under key.
 	DB(key string) (DBStore, bool)

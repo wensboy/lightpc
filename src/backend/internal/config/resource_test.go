@@ -18,7 +18,7 @@ func TestResourceLocalExpandsHome(t *testing.T) {
 		t.Fatalf("resource = %+v", resource)
 	}
 
-	resolved, err := resource.Path()
+	resolved, err := resource.FsPath()
 	if err != nil {
 		t.Fatalf("path: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestResourceEmbedDropsLeadingSlash(t *testing.T) {
 	if !resource.IsEmbed() {
 		t.Fatalf("resource = %+v", resource)
 	}
-	resolved, err := resource.Path()
+	resolved, err := resource.FsPath()
 	if err != nil {
 		t.Fatalf("path: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestResourceRejectsEmptyEmbedPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if _, err := resource.Path(); err == nil {
+	if _, err := resource.FsPath(); err == nil {
 		t.Fatal("an empty embed path must be rejected")
 	}
 }
@@ -145,8 +145,8 @@ func TestResourceDSNForSQLiteIsAFile(t *testing.T) {
 	if !strings.HasPrefix(dsn, home) {
 		t.Fatalf("dsn = %q, home = %q", dsn, home)
 	}
-	if file, found := resource.DatabaseFile(); !found || file != dsn {
-		t.Fatalf("FilePath = %q, %v", file, found)
+	if !resource.IsSqlite() {
+		t.Fatalf("%q is not read as sqlite", resource.String())
 	}
 }
 
@@ -162,8 +162,8 @@ func TestResourceDSNForMySQLIsVerbatim(t *testing.T) {
 	if dsn != "user:pass@tcp(127.0.0.1:3306)/lightpc" {
 		t.Fatalf("dsn = %q", dsn)
 	}
-	if _, found := resource.DatabaseFile(); found {
-		t.Fatal("a mysql resource has no file")
+	if resource.IsSqlite() {
+		t.Fatal("a mysql resource is not sqlite")
 	}
 }
 

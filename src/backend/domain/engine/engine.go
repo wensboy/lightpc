@@ -47,6 +47,9 @@ type Engine interface {
 	Deps() []string
 
 	State() EngineState // state 状态机, 用于判断并处理 engine
+	// Resource returns what the engine holds under key. The engine decides the shape, the caller casts it; a key it does
+	// not serve answers false rather than an error, because a resource is looked up, not requested.
+	Resource(key string) (any, bool)
 
 	Init(EngineContext) error
 	Start() error

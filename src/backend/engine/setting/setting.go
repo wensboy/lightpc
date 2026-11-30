@@ -123,6 +123,14 @@ func NewSetting(opts ...Option) *Setting {
 }
 
 // Group implements domainEngine.Engine.
+// Resource implements domainEngine.Engine.
+//
+// Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
+// which engine holds what; when one of them does hold addresses, only that implementation changes.
+func (s *Setting) Resource(key string) (any, bool) {
+	return nil, false
+}
+
 func (s *Setting) Group() string { return domainEngine.GroupSetting }
 
 // Name implements domainEngine.Engine.

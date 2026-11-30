@@ -33,19 +33,30 @@ import (
 func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime) {
 	settings := domainContext.Decode[domainEngineStore.Config](cfg, "default.runtime.engines.store")
 
-	fsOptions := make([]engineStoreImpl.FSOption, 0, 3)
-	if settings.Root != "" {
-		if resource, err := config.NewResource(settings.Root); err == nil && !resource.IsEmbed() {
-			if resolved, err := resource.Path(); err == nil {
-				fsOptions = append(fsOptions, engineStoreImpl.WithRoot(resolved))
-			}
+	// Every declared chroot becomes an entry the engine can serve; the document's root names the one it starts on.
+	chroots := make(map[string]engineStoreImpl.Chroot, len(settings.Fs.Chroots))
+	for _, declared := range settings.Fs.Chroots {
+		resource, err := config.NewResource(declared.Path)
+		if err != nil {
+			slog.Default().Warn("store chroot skipped", "name", declared.Name, "err", err)
+			continue
+		}
+		resolved, err := resource.FsPath()
+		if err != nil {
+			slog.Default().Warn("store chroot skipped", "name", declared.Name, "err", err)
+			continue
+		}
+		chroots[declared.Name] = engineStoreImpl.Chroot{
+			Name:     declared.Name,
+			Path:     resolved,
+			FileMode: engineStore.ParseMode(declared.FileMode),
+			DirMode:  engineStore.ParseMode(declared.DirMode),
 		}
 	}
-	if mode := engineStore.ParseMode(settings.Fs.FileMode); mode != 0 {
-		fsOptions = append(fsOptions, engineStoreImpl.WithFileMode(mode))
-	}
-	if mode := engineStore.ParseMode(settings.Fs.DirMode); mode != 0 {
-		fsOptions = append(fsOptions, engineStoreImpl.WithDirMode(mode))
+
+	fsOptions := make([]engineStoreImpl.FSOption, 0, 4)
+	if len(chroots) > 0 {
+		fsOptions = append(fsOptions, engineStoreImpl.WithChroots(chroots))
 	}
 	fsStore := engineStoreImpl.NewFS(fsOptions...)
 	er.Register(&domainEngine.EngineHook{
@@ -56,6 +67,15 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 				return interError.Retrieve(domainEngineStore.ErrKeyInvalid).
 					Wrap(fmt.Errorf("store hook: unexpected engine %T", e))
 			}
+
+			// The document names the chroot the store starts on. Switching here rather than in Init keeps the engine
+			// free of the configuration, and a name that does not resolve is a setup mistake worth reporting.
+			if settings.Fs.Root != "" {
+				if err := store.Chroot(settings.Fs.Root); err != nil {
+					return err
+				}
+			}
+
 			ctx := store.HookContext()
 			if ctx.Root != "" && ctx.DirMode != 0 {
 				if err := os.MkdirAll(ctx.Root, ctx.DirMode); err != nil {

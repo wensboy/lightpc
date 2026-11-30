@@ -49,8 +49,20 @@ func WithDirMode(mode fs.FileMode) FSOption {
 	}
 }
 
-// FS implements engineStore.FsClient and confines every operation below root.
+// Chroot is one directory the store may serve, and the name is how it is addressed.
+type Chroot struct {
+	Name     string
+	Path     string
+	FileMode fs.FileMode
+	DirMode  fs.FileMode
+}
+
+// FS implements engineStore.FsClient and confines every operation below the active root.
+//
+// It holds every chroot the document declares and serves one at a time: switching is what makes a path resolve against
+// a different directory without a second engine, and the operations themselves never learn that a switch happened.
 type FS struct {
+	chroots  map[string]Chroot
 	root     string
 	fileMode fs.FileMode
 	dirMode  fs.FileMode
@@ -59,6 +71,13 @@ type FS struct {
 	ectx   domainEngine.EngineContext
 	state  domainEngine.EngineState
 	closed bool
+}
+
+// WithChroots sets every directory the store may serve, keyed by the name the document gave it.
+func WithChroots(chroots map[string]Chroot) FSOption {
+	return func(f *FS) {
+		f.chroots = chroots
+	}
 }
 
 // NewFS builds an FS. Every field starts at its zero value; defaults come from configuration during Init.
@@ -71,6 +90,39 @@ func NewFS(opts ...FSOption) *FS {
 }
 
 // Group implements domainEngine.Engine.
+// Chroot switches the active root to the named chroot, and reports whether the name exists.
+//
+// The switch is global to the engine rather than per call: a reader asks once, then uses the same client for a series of
+// operations, and having each of them name the chroot again would repeat the lookup on every path.
+func (f *FS) Chroot(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	chroot, found := f.chroots[name]
+	if !found {
+		return interError.Retrieve(engineStore.ErrKeyNotFound).Wrap(fmt.Errorf("chroot %q is not declared", name))
+	}
+	f.root = chroot.Path
+	f.fileMode = chroot.FileMode
+	f.dirMode = chroot.DirMode
+	return nil
+}
+
+// Resource implements domainEngine.Engine: the named chroot as a client of its own.
+//
+// The answer is a view rather than the engine itself, so the caller can hold two directories at once without one of them
+// moving when the other switches.
+func (f *FS) Resource(key string) (any, bool) {
+	f.mu.RLock()
+	chroot, found := f.chroots[key]
+	f.mu.RUnlock()
+	if !found {
+		return nil, false
+	}
+
+	view := NewFS(WithRoot(chroot.Path), WithFileMode(chroot.FileMode), WithDirMode(chroot.DirMode))
+	return view, true
+}
+
 func (f *FS) Group() string { return domainEngine.GroupStore }
 
 // Name implements domainEngine.Engine.
@@ -390,7 +442,7 @@ func (f *FS) embedTarget(p string) (*embed.FS, string, bool) {
 	if err != nil || !resource.IsEmbed() {
 		return nil, "", false
 	}
-	inside, err := resource.Path()
+	inside, err := resource.FsPath()
 	if err != nil {
 		return nil, "", false
 	}
