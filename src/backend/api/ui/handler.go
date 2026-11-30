@@ -10,6 +10,38 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+// bufferedWriter holds the response until the caller decides whether to keep it.
+//
+// The status and headers are remembered rather than forwarded, because a header written once cannot be revised. The body
+// is kept too: a shell that replaces a 404 replaces its body as well, and the buffered one must not leak through.
+type bufferedWriter struct {
+	header http.Header
+	body   bytes.Buffer
+	status int
+}
+
+func newBufferedWriter(origin http.ResponseWriter) *bufferedWriter {
+	return &bufferedWriter{header: origin.Header().Clone(), status: http.StatusOK}
+}
+
+// Header implements http.ResponseWriter.
+func (b *bufferedWriter) Header() http.Header { return b.header }
+
+// WriteHeader implements http.ResponseWriter: it records the status instead of sending it.
+func (b *bufferedWriter) WriteHeader(status int) { b.status = status }
+
+// Write implements http.ResponseWriter.
+func (b *bufferedWriter) Write(data []byte) (int, error) { return b.body.Write(data) }
+
+// flush copies the held response onto the origin.
+func (b *bufferedWriter) flush(origin http.ResponseWriter) {
+	maps.Copy(origin.Header(), b.header)
+	origin.WriteHeader(b.status)
+	if b.status != http.StatusNoContent && b.status != http.StatusNotModified {
+		_, _ = origin.Write(b.body.Bytes())
+	}
+}
+
 // spaFallback answers index.html for a path the asset server could not resolve.
 //
 // The next handler runs into a buffer first. Deciding from the status afterwards needs the response to still be writable,
@@ -56,37 +88,5 @@ func wantsDocument(r *http.Request) bool {
 		return true
 	default:
 		return false
-	}
-}
-
-// bufferedWriter holds the response until the caller decides whether to keep it.
-//
-// The status and headers are remembered rather than forwarded, because a header written once cannot be revised. The body
-// is kept too: a shell that replaces a 404 replaces its body as well, and the buffered one must not leak through.
-type bufferedWriter struct {
-	header http.Header
-	body   bytes.Buffer
-	status int
-}
-
-func newBufferedWriter(origin http.ResponseWriter) *bufferedWriter {
-	return &bufferedWriter{header: origin.Header().Clone(), status: http.StatusOK}
-}
-
-// Header implements http.ResponseWriter.
-func (b *bufferedWriter) Header() http.Header { return b.header }
-
-// WriteHeader implements http.ResponseWriter: it records the status instead of sending it.
-func (b *bufferedWriter) WriteHeader(status int) { b.status = status }
-
-// Write implements http.ResponseWriter.
-func (b *bufferedWriter) Write(data []byte) (int, error) { return b.body.Write(data) }
-
-// flush copies the held response onto the origin.
-func (b *bufferedWriter) flush(origin http.ResponseWriter) {
-	maps.Copy(origin.Header(), b.header)
-	origin.WriteHeader(b.status)
-	if b.status != http.StatusNoContent && b.status != http.StatusNotModified {
-		_, _ = origin.Write(b.body.Bytes())
 	}
 }
