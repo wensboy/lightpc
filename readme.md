@@ -9,9 +9,11 @@ A lightweight, thin-layer skeleton for quickly bootstrapping cross-platform appl
 
 # Usage
 
-Build once, then run the binary:
+Clone the repo, build once, then run the binary:
 
 ```sh
+git clone --depth=1 git@github.com:wensboy/lightpc.git <project_dir>
+cd <project_dir>/src
 task build
 ./src/bin/lightpc --mode 2
 ```
@@ -20,9 +22,9 @@ task build
 
 | Mode | State |
 | --- | --- |
-| `2` | Desktop window |
 | `0` | TUI, not implemented yet |
 | `1` | Web server, not implemented yet |
+| `2` | Desktop window |
 
 An unimplemented mode exits with `bootstrap: mode is unrealized`. `lightpc --help` lists the flags the current build accepts.
 
@@ -30,8 +32,7 @@ Everything the application keeps lives under one directory, so removing it reset
 
 | Path | Contents |
 | --- | --- |
-| `~/.config/lightpc/` | configuration and database |
-| `~/.config/lightpc/logs/` | log files |
+| `~/.config/lightpc/` | User configuration directory |
 
 # Development
 
