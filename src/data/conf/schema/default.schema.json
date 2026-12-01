@@ -520,13 +520,14 @@
                             "description": "Log service configuration.",
                             "required": [
                                 "limit",
+                                "listeners",
                                 "filters"
                             ],
                             "properties": {
                                 "limit": {
                                     "type": "integer",
                                     "minimum": 1,
-                                    "description": "Most records one read returns. The console may ask for fewer."
+                                    "description": "Most records one read returns, fixed at build time. A listener reads at most this many, so the console can ask for fewer but never for the whole table."
                                 },
                                 "filters": {
                                     "type": "array",
@@ -569,6 +570,40 @@
                                                     "text": {
                                                         "type": "string",
                                                         "description": "Search text, for the pattern filter."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "listeners": {
+                                    "type": "array",
+                                    "description": "The listeners this service reads through. A listener names a source and the instance that holds it; the panel selects one, and every later read uses it.",
+                                    "minItems": 1,
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "name",
+                                            "source"
+                                        ],
+                                        "properties": {
+                                            "name": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "description": "The instance name, written <instance>.<path of the declaration, reversed>."
+                                            },
+                                            "source": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "path"
+                                                ],
+                                                "properties": {
+                                                    "path": {
+                                                        "type": "string",
+                                                        "pattern": "^ref://.+",
+                                                        "description": "A ref resource naming the database instance that holds the records. The service resolves it through the engine that exposes it rather than reading a connection string of its own."
                                                     }
                                                 }
                                             }

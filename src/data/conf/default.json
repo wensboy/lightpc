@@ -100,7 +100,7 @@
                                     "type": "text",
                                     "enableSource": true
                                 },
-                                "path": "stdout"
+                                "path": "local://stdout"
                             }
                         ]
                     },
@@ -196,7 +196,22 @@
             },
             "log": {
                 "limit": 1024,
+                "listeners": [
+                    {
+                        "name": "devLog.listener.log.services",
+                        "source": {
+                            "path": "ref://sqlite3.devSqlite.sql.db.store.engines"
+                        }
+                    }
+                ],
                 "filters": [
+                    {
+                        "name": "group.filter.log.services",
+                        "enable": true,
+                        "bindParams": {
+                            "group": "global"
+                        }
+                    },
                     {
                         "name": "level.filter.log.services",
                         "enable": true,
