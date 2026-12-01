@@ -3,7 +3,6 @@ package servicePerformanceImpl
 import (
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
 	servicePerformance "github.com/wensboy/lightpc/backend/domain/service/performance"
 	"github.com/wensboy/lightpc/backend/internal/cast"
+	"github.com/wensboy/lightpc/backend/internal/config"
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
@@ -235,8 +235,7 @@ func (s *PerformanceService) refreshInterval() time.Duration {
 		return defaultRefresh
 	}
 
-	joined := strings.Join(strings.Fields(text), "")
-	parsed, err := time.ParseDuration(joined)
+	parsed, err := config.ParseDuration(text)
 	if err != nil || parsed <= 0 {
 		return defaultRefresh
 	}

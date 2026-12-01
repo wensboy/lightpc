@@ -1,9 +1,9 @@
 package performance
 
 import (
-	"strings"
 	"time"
 
+	"github.com/wensboy/lightpc/backend/internal/config"
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
@@ -176,10 +176,7 @@ func (m MetricConfig) KeepOf() map[string]struct{} {
 // It answers zero when the text is not a duration, which the bootstrap treats as a setup mistake rather than filling in
 // a value of its own.
 func (c CollectorConfig) IntervalDuration() time.Duration {
-	// The document writes "<number> <unit>" because that is what the settings editor produces; ParseDuration wants the
-	// two joined, so the space between them is the only difference to remove.
-	joined := strings.Join(strings.Fields(c.Internal), "")
-	parsed, err := time.ParseDuration(joined)
+	parsed, err := config.ParseDuration(c.Internal)
 	if err != nil || parsed <= 0 {
 		return 0
 	}
