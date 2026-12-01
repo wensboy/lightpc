@@ -18,7 +18,7 @@ import { ConsoleHeader } from '@/features/console/layouts/ConsoleHeader'
 import { useWailsEvent } from '@/hooks/useWailsEvent'
 import { useText } from '@/locales'
 import { settingService } from '@/services/setting'
-import { logService, type LogListenerDto, type LogRecordDto } from '@/services/log'
+import { logService, type LogGroupDto, type LogRecordDto } from '@/services/log'
 
 // levels are the four severities, in the order they escalate. The value is the slog.Level the backend stores, so the
 // numbers travel through the binding unchanged and only the label is translated.
@@ -63,7 +63,7 @@ function formatStamp(milliseconds: number): string {
 }
 
 type ConsoleLogViewProps = {
-  /** leading replaces the listener picker, so a caller can attach a different source without touching the view. */
+  /** leading replaces the group picker, so a caller can attach a different control without touching the view. */
   leading?: React.ReactNode
 }
 
@@ -74,8 +74,11 @@ type ConsoleLogViewProps = {
 // appears without waiting for the next tick.
 export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
   const text = useText()
-  const [listeners, setListeners] = useState<LogListenerDto[]>([])
+  // The listener is not offered to the reader yet: the panel takes the first one it is given, so a document with a
+  // single listener needs no choice. What the toolbar shows is the group, which is a filter rather than a source.
   const [listener, setListener] = useState('')
+  const [groups, setGroups] = useState<LogGroupDto[]>([])
+  const [group, setGroup] = useState('')
   const [enabled, setEnabled] = useState<LevelKey[]>(levels.map((entry) => entry.key))
   const [pattern, setPattern] = useState('')
   const [autoScroll, setAutoScroll] = useState(true)
@@ -125,7 +128,6 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
         if (cancelled || entries.length === 0) {
           return
         }
-        setListeners(entries)
         setListener((current) => current || entries[0].name)
       })
       .catch(() => undefined)
@@ -133,6 +135,28 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (listener === '') {
+      return
+    }
+    let cancelled = false
+    void logService
+      .groups(listener)
+      .then((entries) => {
+        if (cancelled) {
+          return
+        }
+        setGroups(entries)
+        // Selecting the first group is what makes the list show anything on the first open: an empty binding lets
+        // everything through, and a record without a group is filed under the default one.
+        setGroup((current) => current || entries[0]?.name || '')
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [listener])
 
   const load = useCallback(async (source: string) => {
     if (source === '') {
@@ -160,12 +184,12 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
     const allowed = levels.filter((entry) => enabled.includes(entry.key)).map((entry) => entry.value)
     const timer = window.setTimeout(() => {
       void logService
-        .setFilter({ levels: allowed, pattern })
+        .setFilter({ levels: allowed, pattern, group })
         .then(() => load(listener))
         .catch(() => undefined)
     }, debounce)
     return () => window.clearTimeout(timer)
-  }, [enabled, pattern, listener, load])
+  }, [enabled, pattern, group, listener, load])
 
   // While auto scroll is on, every new record pulls the view to the last one. The effect runs after the list has been
   // measured, which is why it can address the final index rather than guessing an offset.
@@ -192,7 +216,7 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
       .catch(() => undefined)
   }, [listener, load])
 
-  const current = useMemo(() => listeners.find((entry) => entry.name === listener), [listeners, listener])
+  const current = useMemo(() => groups.find((entry) => entry.name === group), [groups, group])
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -201,19 +225,19 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
           <>
             {leading ?? (
               <Select
-                value={listener}
-                onValueChange={(next) => setListener(String(next))}
-                items={listeners.map((entry) => ({ value: entry.name, label: entry.title }))}
+                value={group}
+                onValueChange={(next) => setGroup(String(next))}
+                items={groups.map((entry) => ({ value: entry.name, label: entry.name }))}
               >
                 {/* Height and text size are declared here rather than through size="sm": the compact preset
                     carries its own padding, which left the label sitting higher than the neighbours. */}
                 <SelectTrigger className="h-8 w-36 shrink-0 text-xs">
-                  <SelectValue placeholder={current?.title ?? text.console.log.listener} />
+                  <SelectValue placeholder={current?.name ?? text.console.log.group} />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
-                  {listeners.map((entry) => (
+                  {groups.map((entry) => (
                     <SelectItem key={entry.name} value={entry.name}>
-                      {entry.title}
+                      {entry.name}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -7,7 +7,7 @@ export const consoleText = {
     performance: 'Performance',
   },
   log: {
-    listener: 'Log client',
+    group: 'Group',
     filter: {
       level: 'Level',
       pattern: 'Filter (e.g. text, excludeText…)',

@@ -27,6 +27,13 @@ const listenerSchema = z.object({
 
 const listenersSchema = z.array(listenerSchema)
 
+// groupSchema validates one group a listener has produced records for.
+const groupSchema = z.object({
+  name: z.string(),
+})
+
+const groupsSchema = z.array(groupSchema).nullable().transform((value) => value ?? [])
+
 /** LogRecordDto is one record the console shows. */
 export type LogRecordDto = z.infer<typeof recordSchema>
 
@@ -36,18 +43,25 @@ export type LogRecordsDto = z.infer<typeof recordsSchema>
 /** LogListenerDto is one source the picker offers. */
 export type LogListenerDto = z.infer<typeof listenerSchema>
 
+/** LogGroupDto is one group the switcher offers. */
+export type LogGroupDto = z.infer<typeof groupSchema>
+
 /** LogFilterParamsDto carries every filter parameter in one payload. */
 export type LogFilterParamsDto = {
   /** Levels allowed through. An empty list disables the level filter. */
   levels: number[]
   /** Search text. An empty string disables the pattern filter. */
   pattern: string
+  /** Group the switcher holds. An empty string leaves the group filter as it was. */
+  group: string
 }
 
 /** LogService is the contract the console feature depends on. */
 export interface LogService {
-  /** listeners returns every source that has written a record. */
+  /** listeners returns every source the panel may read through. */
   listeners(): Promise<LogListenerDto[]>
+  /** groups returns every group one source has produced records for. */
+  groups(listener: string): Promise<LogGroupDto[]>
   /** records returns the rows of one source from its boundary onwards, oldest first. */
   records(listener: string, limit?: number): Promise<LogRecordsDto>
   /** clear moves the boundary of one source to now. */
@@ -67,6 +81,14 @@ export const logService: LogService = {
     return parsed.data
   },
 
+  async groups(listener) {
+    const parsed = groupsSchema.safeParse(await LogBinding.Groups(listener))
+    if (!parsed.success) {
+      throw new Error(`log groups rejected: ${parsed.error.message}`)
+    }
+    return parsed.data
+  },
+
   async records(listener, limit = 0) {
     const parsed = recordsSchema.safeParse(await LogBinding.Records({ listener, limit }))
     if (!parsed.success) {
@@ -80,6 +102,6 @@ export const logService: LogService = {
   },
 
   async setFilter(params) {
-    await LogBinding.SetFilter({ levels: params.levels, pattern: params.pattern })
+    await LogBinding.SetFilter({ levels: params.levels, pattern: params.pattern, group: params.group })
   },
 }

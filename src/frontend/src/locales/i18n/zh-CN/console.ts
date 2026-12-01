@@ -7,7 +7,7 @@ export const consoleText = {
     performance: '性能',
   },
   log: {
-    listener: '日志监听器',
+    group: '分组',
     filter: {
       level: '级别',
       pattern: '筛选（如 text, excludeText…）',
