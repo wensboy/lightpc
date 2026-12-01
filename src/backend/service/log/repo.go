@@ -2,10 +2,11 @@ package serviceLogImpl
 
 import (
 	"context"
+	"slices"
 
-	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
+	"github.com/jmoiron/sqlx"
+
 	serviceLog "github.com/wensboy/lightpc/backend/domain/service/log"
-	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
 // latest returns the newest records of one listener from since onwards.
@@ -14,38 +15,28 @@ import (
 // rows, and asking the index for them lets sqlite stop after limit rows instead of collecting the whole range. The
 // caller reverses the slice, so the order that reaches the interface is still oldest first.
 //
-// No ORDER BY on the result would be cheaper still, but the contract says a listener answers in time order and an
-// index scan is only sorted by accident of the query plan.
-func (s *LogService) latest(store engineStore.DBStore, listener string, since int64, limit int) ([]serviceLog.LogRecordDto, error) {
-	if limit <= 0 {
-		limit = defaultLimit
-	}
-
-	response, err := store.Dispatch(context.Background(), engineStore.QueryCommand{
-		SQL: `SELECT id, listener, level, msg, detail, created_at FROM log
-			WHERE listener = ? AND created_at > ?
+// Nothing here narrows by listener: the table records what every source wrote, and which source a row came from is a
+// value inside detail. A listener that reads its own database has nothing to filter by, and a listener that reads a
+// shared one leaves the narrowing to its own filters.
+func (s *LogService) latest(ctx context.Context, pool *sqlx.DB, since int64, limit int) ([]serviceLog.LogRecordDto, error) {
+	rows, err := pool.QueryxContext(ctx, `SELECT id, level, msg, detail, created_at FROM log
+			WHERE created_at > ?
 			ORDER BY created_at DESC, id DESC
-			LIMIT ?`,
-		Args: []any{listener, since, limit},
-	})
+			LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, err
 	}
-	query, ok := response.(engineStore.QueryResponse)
-	if !ok || query.Rows == nil {
-		return nil, interError.Retrieve(serviceLog.ErrKeyDatabaseMissing)
-	}
-	defer func() { _ = query.Rows.Close() }()
+	defer func() { _ = rows.Close() }()
 
 	records := make([]serviceLog.LogRecordDto, 0, limit)
-	for query.Rows.Next() {
+	for rows.Next() {
 		var record serviceLog.LogRecordDto
-		if err := query.Rows.Scan(&record.ID, &record.Listener, &record.Level, &record.Msg, &record.Detail, &record.CreatedAt); err != nil {
+		if err := rows.Scan(&record.ID, &record.Level, &record.Msg, &record.Detail, &record.CreatedAt); err != nil {
 			return nil, err
 		}
 		records = append(records, record)
 	}
-	if err := query.Rows.Err(); err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -57,32 +48,26 @@ func (s *LogService) latest(store engineStore.DBStore, listener string, since in
 	return records, nil
 }
 
-// listeners returns every source that has written at least one row, ordered by name.
+// groupsIn returns every group the given records name, ordered by name.
 //
-// The registry is the table itself: a source exists because it produced a record, so adding one is a matter of
-// logging through it and nothing has to be declared twice.
-func (s *LogService) listeners(store engineStore.DBStore) ([]string, error) {
-	response, err := store.Dispatch(context.Background(), engineStore.QueryCommand{
-		SQL: `SELECT DISTINCT listener FROM log ORDER BY listener`,
-	})
-	if err != nil {
-		return nil, err
-	}
-	query, ok := response.(engineStore.QueryResponse)
-	if !ok || query.Rows == nil {
-		return nil, nil
-	}
-	defer func() { _ = query.Rows.Close() }()
-
-	names := make([]string, 0)
-	for query.Rows.Next() {
-		var name string
-		if err := query.Rows.Scan(&name); err != nil {
-			return nil, err
+// A group lives inside detail, so this is the one place that decodes it: the table has no column to select on, and a
+// value that does not decode is simply a record without a group rather than a failed read.
+func groupsIn(records []serviceLog.LogRecordDto) []string {
+	seen := map[string]struct{}{}
+	for _, record := range records {
+		group := groupOf(record.Detail)
+		if group == defaultGroup {
+			continue
 		}
+		seen[group] = struct{}{}
+	}
+
+	names := make([]string, 0, len(seen))
+	for name := range seen {
 		names = append(names, name)
 	}
-	return names, query.Rows.Err()
+	slices.Sort(names)
+	return names
 }
 
 // boundaryOf returns the instant a source is read from, creating it on first sight.

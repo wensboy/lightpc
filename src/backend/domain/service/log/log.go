@@ -6,6 +6,8 @@ import "context"
 type LogClient interface {
 	// Listeners returns every source the service can read, ordered by name.
 	Listeners() ([]ListenerDto, error)
+	// Groups returns every group one source has produced records for, ordered by name.
+	Groups(listener string) ([]GroupDto, error)
 	// Records returns the records of one source from its boundary onwards, oldest first.
 	Records(query LogQueryDto) (LogRecordsDto, error)
 	// Clear moves the boundary of one source to now, so a later read starts after the records just shown.

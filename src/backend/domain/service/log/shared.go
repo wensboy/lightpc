@@ -18,6 +18,42 @@ var Errors = []interError.Option{
 	{Key: ErrKeyListenerUnknown, Code: interError.ErrCodeInvalidParam, Msg: "log: unknown listener"},
 }
 
+// Config maps runtime.services.log completely.
+//
+// The document is the source of every default, so nothing here is optional: a value that is absent is a mistake in the
+// document rather than a reason to pick one in code. That keeps a single place to look when the panel behaves differently
+// from what the file says.
+type Config struct {
+	// Limit is the most records one read returns.
+	Limit int `json:"limit"`
+	// Listeners are the sources the service reads through, in declaration order.
+	Listeners []ListenerConfig `json:"listeners"`
+	// Filters are the steps the pipeline runs, in declaration order.
+	Filters []FilterConfig `json:"filters"`
+}
+
+// ListenerConfig maps one entry of runtime.services.log.listeners.
+type ListenerConfig struct {
+	Name   string       `json:"name"`
+	Source SourceConfig `json:"source"`
+}
+
+// SourceConfig names where one listener reads from.
+type SourceConfig struct {
+	// Path is a ref resource naming the database instance that holds the records.
+	Path string `json:"path"`
+}
+
+// FilterConfig maps one entry of runtime.services.log.filters.
+//
+// BindParams is left open because each filter reads its own keys: the service hands the map over and the filter takes
+// what it recognises, which is what lets one step ignore another's parameters.
+type FilterConfig struct {
+	Name       string         `json:"name"`
+	Enable     bool           `json:"enable"`
+	BindParams map[string]any `json:"bindParams"`
+}
+
 // LogRecordDto is one record the console shows.
 //
 // Level carries the slog.Level value unchanged, so a record crosses the boundary without a translation and the
@@ -37,6 +73,15 @@ type ListenerDto struct {
 	Name string `json:"name"`
 	// Title is the label rendered in the picker.
 	Title string `json:"title"`
+}
+
+// GroupDto is one group a listener has produced records for.
+//
+// A group is a value inside detail rather than a column: the service learns which ones exist by reading the records
+// themselves, so the list is whatever the writers have actually used.
+type GroupDto struct {
+	// Name is the value the group filter binds to.
+	Name string `json:"name"`
 }
 
 // LogRecordsDto is the answer of one read.
@@ -64,6 +109,9 @@ type LogQueryDto struct {
 // hands the same value to every filter. A filter ignores the parts it does not own, which is what keeps one filter
 // transparent to the others.
 type FilterParamsDto struct {
+	// Group is the group the switcher holds. It is a parameter of the group filter rather than of the read, because
+	// selecting a group changes what the pipeline keeps, not what it asks the table for.
+	Group string `json:"group"`
 	// Levels lists the levels allowed through. An empty list disables the level filter.
 	Levels []int64 `json:"levels"`
 	// Pattern is the search text. An empty string disables the pattern filter.

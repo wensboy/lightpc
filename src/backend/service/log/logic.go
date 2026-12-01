@@ -1,18 +1,22 @@
 package serviceLogImpl
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
+	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
-	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
 	serviceLog "github.com/wensboy/lightpc/backend/domain/service/log"
 	"github.com/wensboy/lightpc/backend/internal/cast"
 	"github.com/wensboy/lightpc/backend/internal/config"
 	interError "github.com/wensboy/lightpc/backend/internal/error"
+	interLog "github.com/wensboy/lightpc/backend/internal/log"
 )
 
 var (
@@ -27,13 +31,20 @@ var (
 // that turns a boundary into rows. None of them is exposed, so the interface only sends the source it picked and the
 // parameters its toolbar holds.
 type LogService struct {
-	mu    sync.RWMutex
-	store engineStore.DBStore
+	mu sync.RWMutex
+	// stores hold the database each listener reads from, keyed by listener name.
+	stores map[string]*sqlx.DB
 	// boundaries hold the instant each source is read from, keyed by name. A source appears here the first time it
 	// is asked about, so the table stays the registry and nothing has to be declared twice.
 	boundaries map[string]int64
-	// filters run in order; each one narrows the list the previous step produced.
-	filters []serviceLog.Filter
+	// names are the listeners the document declares, in declaration order.
+	names []string
+	// chain runs the steps in order; each one narrows what the previous kept.
+	chain *interLog.FilterChain[serviceLog.LogRecordDto]
+	// steps are the filters the toolbar can retune, kept apart from the chain so a parameter change does not rebuild it.
+	levels  *levelFilter
+	pattern *patternFilter
+	group   *groupFilter
 	// offsets convert a source specific instant onto the millisecond clock the table stores.
 	now   func() int64
 	limit int
@@ -45,9 +56,9 @@ type LogService struct {
 func NewLogService() *LogService {
 	return &LogService{
 		boundaries: map[string]int64{},
+		stores:     map[string]*sqlx.DB{},
 		state:      domainEngine.EnginePending,
 		now:        func() int64 { return time.Now().UnixMilli() },
-		limit:      defaultLimit,
 	}
 }
 
@@ -72,6 +83,20 @@ func (s *LogService) Init(sCtx domainService.ServiceContext) error {
 	if sCtx.AppCtx != nil {
 		interError.RegisterAll(sCtx.AppCtx.ErrorContext, serviceLog.Errors...)
 	}
+	if sCtx.AppCtx == nil || sCtx.AppCtx.ConfigContext == nil {
+		return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+			Wrap(fmt.Errorf("no configuration is reachable"))
+	}
+
+	settings := domainContext.Decode[serviceLog.Config](sCtx.AppCtx.ConfigContext, configKey)
+	if settings.Limit <= 0 {
+		return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+			Wrap(fmt.Errorf("limit is not configured"))
+	}
+	if len(settings.Listeners) == 0 {
+		return interError.Retrieve(serviceLog.ErrKeyListenerUnknown).
+			Wrap(fmt.Errorf("no listener is declared"))
+	}
 
 	engineKey := domainEngine.EngineDep(domainEngine.GroupStore, domainEngine.NameDb)
 	engine, found := sCtx.Engines[engineKey]
@@ -80,62 +105,58 @@ func (s *LogService) Init(sCtx domainService.ServiceContext) error {
 			Wrap(fmt.Errorf("engine %q is not ready", engineKey))
 	}
 
-	registry, ok := cast.As[engineStore.DbClient](engine)
-	if !ok {
-		return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
-			Wrap(fmt.Errorf("engine %q is not a database registry", engineKey))
+	// Every listener names a database instance through a ref resource, and the store answers it: the service never reads
+	// a connection string of its own.
+	names := make([]string, 0, len(settings.Listeners))
+	stores := make(map[string]*sqlx.DB, len(settings.Listeners))
+	for _, listener := range settings.Listeners {
+		resource, err := config.NewResource(listener.Source.Path)
+		if err != nil {
+			return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+				Wrap(fmt.Errorf("listener %q: %w", listener.Name, err))
+		}
+		key, err := resource.ResourceRef()
+		if err != nil {
+			return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+				Wrap(fmt.Errorf("listener %q: %w", listener.Name, err))
+		}
+		answer, ok := engine.Resource(key)
+		if !ok {
+			return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+				Wrap(fmt.Errorf("listener %q: database %q is not registered", listener.Name, key))
+		}
+		pool, ok := cast.As[*sqlx.DB](answer)
+		if !ok {
+			return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
+				Wrap(fmt.Errorf("listener %q: %q is not a database pool", listener.Name, key))
+		}
+		names = append(names, listener.Name)
+		stores[listener.Name] = pool
 	}
 
-	key := ""
-	expiration := defaultLimit
-	if sCtx.AppCtx != nil && sCtx.AppCtx.ConfigContext != nil {
-		cfg := sCtx.AppCtx.ConfigContext
-		if value, found := cfg.Lookup(databaseKey); found {
-			key, _ = cast.To[string](value)
-		}
-		if value, found := cfg.Lookup(limitKey); found {
-			if text, _ := cast.To[string](value); text != "" {
-				if parsed, err := config.ParseCount(text); err == nil {
-					expiration = parsed
-				}
-			}
-		}
-	}
-	if key == "" {
-		keys := registry.DBKeys()
-		if len(keys) == 0 {
-			return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing)
-		}
-		key = keys[0]
-	}
-
-	store, found := registry.DB(key)
-	if !found {
-		return interError.Retrieve(serviceLog.ErrKeyDatabaseMissing).
-			Wrap(fmt.Errorf("database %q is not registered", key))
+	chain, levels, pattern, group, err := buildFilters(settings.Filters)
+	if err != nil {
+		return err
 	}
 
 	start := s.now()
 
 	s.mu.Lock()
-	s.store = store
-	s.limit = expiration
+	s.stores = stores
+	s.names = names
+	s.limit = settings.Limit
+	s.chain = chain
+	s.levels = levels
+	s.pattern = pattern
+	s.group = group
 	s.boundaries = map[string]int64{}
-	s.filters = []serviceLog.Filter{&levelFilter{}, &patternFilter{}}
+	for _, name := range names {
+		s.boundaries[name] = start
+	}
 	s.mu.Unlock()
 
-	// Every source that already wrote a row starts at the same instant: a restart shows only what this process
-	// produces, while the table keeps the older rows for a reader that asks for a wider range.
-	if names, err := s.listeners(store); err == nil {
-		s.mu.Lock()
-		for _, name := range names {
-			s.boundaries[name] = start
-		}
-		s.mu.Unlock()
-	}
-
 	s.state = domainEngine.EngineReady
-	slog.Default().Warn("log service ready", "database", key, "limit", s.limit)
+	slog.Default().Warn("log service ready", "listeners", len(names), "limit", settings.Limit, "filters", len(settings.Filters))
 	return nil
 }
 
@@ -160,24 +181,44 @@ func (s *LogService) Deinit() error { return s.Stop() }
 
 // Listeners implements serviceLog.LogClient.
 //
-// The table is the registry, so the answer changes as sources start writing. The title is the name: a source is
-// identified by what it writes, and there is no second label to keep in step with it.
+// The answer is the declared list rather than a query: a listener is configured, so it exists whether or not it has
+// written anything yet, and the picker should not gain an entry only once a record arrives.
 func (s *LogService) Listeners() ([]serviceLog.ListenerDto, error) {
 	s.mu.RLock()
-	store := s.store
+	names := append([]string(nil), s.names...)
 	s.mu.RUnlock()
-
-	if store == nil {
-		return nil, interError.Retrieve(serviceLog.ErrKeyDatabaseMissing)
-	}
-	names, err := s.listeners(store)
-	if err != nil {
-		return nil, err
-	}
 
 	entries := make([]serviceLog.ListenerDto, 0, len(names))
 	for _, name := range names {
 		entries = append(entries, serviceLog.ListenerDto{Name: name, Title: name})
+	}
+	return entries, nil
+}
+
+// Groups implements serviceLog.LogClient.
+//
+// A group lives inside detail, so the list is learned from the records themselves: the newest batch is enough, because a
+// group that stopped being written still has its records in the range the batch covers.
+func (s *LogService) Groups(listener string) ([]serviceLog.GroupDto, error) {
+	s.mu.RLock()
+	store := s.stores[listener]
+	limit := s.limit
+	s.mu.RUnlock()
+
+	if store == nil {
+		return nil, interError.Retrieve(serviceLog.ErrKeyListenerUnknown).
+			Wrap(fmt.Errorf("listener %q is not declared", listener))
+	}
+
+	records, err := s.latest(context.Background(), store, s.boundaryOf(listener), limit)
+	if err != nil {
+		return nil, err
+	}
+
+	names := groupsIn(records)
+	entries := make([]serviceLog.GroupDto, 0, len(names))
+	for _, name := range names {
+		entries = append(entries, serviceLog.GroupDto{Name: name})
 	}
 	return entries, nil
 }
@@ -188,31 +229,33 @@ func (s *LogService) Listeners() ([]serviceLog.ListenerDto, error) {
 // about where the records came from, and it lets a filtered read still be a single capped query.
 func (s *LogService) Records(query serviceLog.LogQueryDto) (serviceLog.LogRecordsDto, error) {
 	s.mu.RLock()
-	store := s.store
+	store := s.stores[query.Listener]
 	limit := s.limit
-	filters := append([]serviceLog.Filter(nil), s.filters...)
+	chain := s.chain
 	s.mu.RUnlock()
 
 	if store == nil {
-		return serviceLog.LogRecordsDto{}, interError.Retrieve(serviceLog.ErrKeyDatabaseMissing)
-	}
-	if query.Listener == "" {
-		return serviceLog.LogRecordsDto{}, interError.Retrieve(serviceLog.ErrKeyListenerUnknown)
+		return serviceLog.LogRecordsDto{}, interError.Retrieve(serviceLog.ErrKeyListenerUnknown).
+			Wrap(fmt.Errorf("listener %q is not declared", query.Listener))
 	}
 	if query.Limit > 0 {
 		limit = query.Limit
 	}
 
 	boundary := s.boundaryOf(query.Listener)
-	records, err := s.latest(store, query.Listener, boundary, limit)
+	records, err := s.latest(context.Background(), store, boundary, limit)
 	if err != nil {
 		return serviceLog.LogRecordsDto{}, err
 	}
 
 	// Each step returns the slice it was given when it lets everything through, so an untouched filter costs one
 	// nil check rather than a copy.
-	for _, filter := range filters {
-		records = filter.Apply(records)
+	if chain != nil {
+		narrowed, err := chain.Retrieve(records)
+		if err != nil {
+			return serviceLog.LogRecordsDto{}, err
+		}
+		records = narrowed
 	}
 
 	if records == nil {
@@ -243,16 +286,19 @@ func (s *LogService) Clear(listener string) error {
 // takes effect on the next read without a second entry point.
 func (s *LogService) SetFilter(params serviceLog.FilterParamsDto) error {
 	s.mu.RLock()
-	filters := append([]serviceLog.Filter(nil), s.filters...)
+	levels, pattern, group := s.levels, s.pattern, s.group
 	s.mu.RUnlock()
 
-	for _, filter := range filters {
-		switch target := filter.(type) {
-		case interface{ Set([]int64) }:
-			target.Set(params.Levels)
-		case interface{ Set(string) }:
-			target.Set(params.Pattern)
-		}
+	if levels != nil {
+		levels.Set(params.Levels)
+	}
+	if pattern != nil {
+		pattern.Set(params.Pattern)
+	}
+	// The group has its own field rather than sharing the pattern one: the two are different questions, and a payload
+	// that carried both through one string would make the toolbar decide which it was sending.
+	if group != nil && params.Group != "" {
+		group.Set(params.Group)
 	}
 	return nil
 }

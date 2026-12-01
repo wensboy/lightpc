@@ -1,117 +1,178 @@
 package serviceLogImpl
 
 import (
+	"encoding/json"
+	"fmt"
 	"regexp"
-	"sync"
+	"strings"
 
 	serviceLog "github.com/wensboy/lightpc/backend/domain/service/log"
+	interLog "github.com/wensboy/lightpc/backend/internal/log"
 )
 
-// Configuration paths read by the service.
+// configKey is the subtree the service reads. Everything it needs is there: the document is the default, so there is no
+// second set of values in code.
+const configKey = "default.runtime.services.log"
+
+// defaultGroup is the group a record without one is filed under. It is a reading convention rather than a configuration
+// value: a record that names no group still has to appear in the group whose name says "everything".
+const defaultGroup = "global"
+
+// Filter names the document uses to select an implementation.
 const (
-	// databaseKey names the database entry the log table lives in.
-	databaseKey = "default.runtime.services.log.database"
-	// limitKey caps how many records one read returns.
-	limitKey = "default.runtime.services.log.limit"
+	filterGroup   = "group.filter.log.services"
+	filterLevel   = "level.filter.log.services"
+	filterPattern = "rigexp.filter.log.services"
 )
-
-// defaultLimit is what a read returns when neither the request nor the configuration names a cap.
-const defaultLimit = 500
 
 // levelFilter lets through the levels the interface has ticked.
 //
-// The interface sends a set of levels rather than a floor, because the menu ticks them one by one. An empty set
-// disables the filter instead of rejecting everything: a cleared menu means "show all", which is what the toolbar
-// shows before the user touches it.
-type levelFilter struct {
-	mu     sync.RWMutex
-	levels map[int64]struct{}
-}
+// The interface sends a set rather than a floor, because the menu ticks levels one by one. An empty set disables the
+// filter instead of rejecting everything: a cleared menu means "show all", which is what the toolbar shows before the
+// user touches it.
+type levelFilter = interLog.BoundFilter[serviceLog.LogRecordDto, []int64]
 
-// Name implements serviceLog.Filter.
-func (f *levelFilter) Name() string { return "level" }
-
-// Set replaces the allowed set. The map is built here, so a reader only ever holds a reference to a finished set.
-func (f *levelFilter) Set(levels []int64) {
-	next := make(map[int64]struct{}, len(levels))
-	for _, level := range levels {
-		next[level] = struct{}{}
-	}
-
-	f.mu.Lock()
-	f.levels = next
-	f.mu.Unlock()
-}
-
-// Apply implements serviceLog.Filter, keeping the order of the records it keeps.
-func (f *levelFilter) Apply(records []serviceLog.LogRecordDto) []serviceLog.LogRecordDto {
-	f.mu.RLock()
-	allowed := f.levels
-	f.mu.RUnlock()
-
-	if len(allowed) == 0 {
-		return records
-	}
-
-	kept := records[:0]
-	for _, record := range records {
-		if _, ok := allowed[record.Level]; ok {
-			kept = append(kept, record)
-		}
-	}
-	return kept
-}
-
-// patternFilter lets through the records whose message or detail matches a regular expression.
+// patternFilter lets through the records whose message or detail matches an expression.
 //
-// An empty pattern disables the filter. A pattern that does not compile is treated the same way, so a half typed
-// expression in the toolbar never blanks the list: the reader sees everything until the expression becomes valid.
-type patternFilter struct {
-	mu      sync.RWMutex
-	pattern *regexp.Regexp
-	// text keeps the source of the expression, so a caller can tell "off" from "invalid".
-	text string
+// An empty expression disables the filter, and so does one that does not compile: a half typed expression must not blank
+// the list while it is being written.
+type patternFilter = interLog.BoundFilter[serviceLog.LogRecordDto, string]
+
+// groupFilter keeps the records filed under one group.
+//
+// A group is a value inside detail rather than a column, so the filter decodes detail to read it. A record that carries
+// no group is filed under defaultGroup: it was written by someone who did not care which group it belonged to, and
+// leaving it out would make it invisible in every view.
+type groupFilter = interLog.BoundFilter[serviceLog.LogRecordDto, string]
+
+// NewLevelFilter builds the level step.
+func NewLevelFilter(levels []int64) *levelFilter {
+	return interLog.NewBoundFilter(levels, func(allowed []int64, records []serviceLog.LogRecordDto) ([]serviceLog.LogRecordDto, error) {
+		if len(allowed) == 0 {
+			return records, nil
+		}
+		set := make(map[int64]struct{}, len(allowed))
+		for _, level := range allowed {
+			set[level] = struct{}{}
+		}
+
+		kept := records[:0]
+		for _, record := range records {
+			if _, ok := set[record.Level]; ok {
+				kept = append(kept, record)
+			}
+		}
+		return kept, nil
+	})
 }
 
-// Name implements serviceLog.Filter.
-func (f *patternFilter) Name() string { return "pattern" }
+// NewPatternFilter builds the expression step.
+//
+// Only the two text fields are searched. The level, the instant and the group are metadata: matching them would make a
+// search for "4" return every warning, which is not what someone typing a keyword expects.
+func NewPatternFilter(text string) *patternFilter {
+	return interLog.NewBoundFilter(text, func(pattern string, records []serviceLog.LogRecordDto) ([]serviceLog.LogRecordDto, error) {
+		if strings.TrimSpace(pattern) == "" {
+			return records, nil
+		}
+		compiled, err := regexp.Compile(pattern)
+		if err != nil {
+			return records, nil
+		}
 
-// Set replaces the expression. An empty or invalid expression clears it.
-func (f *patternFilter) Set(pattern string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	f.text = pattern
-	if pattern == "" {
-		f.pattern = nil
-		return
-	}
-
-	compiled, err := regexp.Compile(pattern)
-	if err != nil {
-		f.pattern = nil
-		return
-	}
-	f.pattern = compiled
+		kept := records[:0]
+		for _, record := range records {
+			if compiled.MatchString(record.Msg) || (record.Detail != "" && compiled.MatchString(record.Detail)) {
+				kept = append(kept, record)
+			}
+		}
+		return kept, nil
+	})
 }
 
-// Apply implements serviceLog.Filter, keeping the order of the records it keeps.
-func (f *patternFilter) Apply(records []serviceLog.LogRecordDto) []serviceLog.LogRecordDto {
-	f.mu.RLock()
-	pattern := f.pattern
-	f.mu.RUnlock()
+// NewGroupFilter builds the group step.
+func NewGroupFilter(group string) *groupFilter {
+	return interLog.NewBoundFilter(group, func(wanted string, records []serviceLog.LogRecordDto) ([]serviceLog.LogRecordDto, error) {
+		if strings.TrimSpace(wanted) == "" {
+			return records, nil
+		}
 
-	if pattern == nil {
-		return records
-	}
+		kept := records[:0]
+		for _, record := range records {
+			if groupOf(record.Detail) == wanted {
+				kept = append(kept, record)
+			}
+		}
+		return kept, nil
+	})
+}
 
-	kept := records[:0]
-	for _, record := range records {
-		// Only the two text fields are searched. The level, the instant and the source are metadata: matching them
-		// would make a search for "4" return every warning, which is not what someone typing a keyword expects.
-		if pattern.MatchString(record.Msg) || (record.Detail != "" && pattern.MatchString(record.Detail)) {
-			kept = append(kept, record)
+// buildFilters turns the declared steps into the chain the service runs.
+//
+// The order is the document's, and a name the service does not know is a mistake rather than something to skip: a filter
+// silently missing from the pipeline is harder to notice than a start up that names it.
+func buildFilters(steps []serviceLog.FilterConfig) (
+	*interLog.FilterChain[serviceLog.LogRecordDto],
+	*levelFilter,
+	*patternFilter,
+	*groupFilter,
+	error,
+) {
+	levels := NewLevelFilter(nil)
+	pattern := NewPatternFilter("")
+	group := NewGroupFilter(defaultGroup)
+
+	chain := make([]interLog.Filter[serviceLog.LogRecordDto], 0, len(steps))
+	for _, step := range steps {
+		if !step.Enable {
+			continue
+		}
+		switch step.Name {
+		case filterLevel:
+			levels.Set(levelsOf(step.BindParams))
+			chain = append(chain, levels)
+		case filterPattern:
+			pattern.Set(textOf(step.BindParams, "text"))
+			chain = append(chain, pattern)
+		case filterGroup:
+			group.Set(textOf(step.BindParams, "group"))
+			chain = append(chain, group)
+		default:
+			return nil, nil, nil, nil, fmt.Errorf("log filter %q is not implemented", step.Name)
 		}
 	}
-	return kept
+	return interLog.NewFilterChain(chain...), levels, pattern, group, nil
+}
+
+// levelsOf reads the levels a step allows, as slog.Level values.
+func levelsOf(params map[string]any) []int64 {
+	raw, _ := params["levels"].([]any)
+	levels := make([]int64, 0, len(raw))
+	for _, entry := range raw {
+		name, _ := entry.(string)
+		levels = append(levels, int64(interLog.ParseLevel(name)))
+	}
+	return levels
+}
+
+// textOf reads one string parameter, or the empty string when the step does not set it.
+func textOf(params map[string]any, key string) string {
+	value, _ := params[key].(string)
+	return value
+}
+
+// groupOf reads the group a record names, or the default when it names none.
+func groupOf(detail string) string {
+	if detail == "" {
+		return defaultGroup
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(detail), &decoded); err != nil {
+		return defaultGroup
+	}
+	group, _ := decoded["group"].(string)
+	if group == "" {
+		return defaultGroup
+	}
+	return group
 }
