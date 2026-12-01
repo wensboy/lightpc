@@ -2,15 +2,11 @@ package log
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"runtime"
-	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -205,7 +201,6 @@ type DatabaseHandler struct {
 	db         *sqlx.DB
 	statement  string
 	serializer string
-	listener   string
 	source     bool
 	attrs      []slog.Attr
 	group      string
@@ -224,8 +219,6 @@ type DatabaseOption struct {
 	Db *sqlx.DB
 	// Statement is the insert to run. It is named, so its parameters are the keys of the map the handler builds.
 	Statement string
-	// Listener names the source a record belongs to. It travels in the map, so the statement can fill the column.
-	Listener string
 }
 
 // NewDatabaseHandler builds a handler on top of opt.Db and opt.Statement.
@@ -237,7 +230,6 @@ func NewDatabaseHandler(opt DatabaseOption) *DatabaseHandler {
 		db:         opt.Db,
 		statement:  opt.Statement,
 		serializer: opt.Serializer,
-		listener:   opt.Listener,
 		source:     opt.AddSource,
 	}
 }
@@ -271,17 +263,11 @@ func (dh *DatabaseHandler) Handle(ctx context.Context, record slog.Record) error
 	}
 
 	params := map[string]any{
-		"listener": dh.listener,
-		"level":    int64(record.Level),
-		"msg":      record.Message,
-		"time":     record.Time.UnixMilli(),
-		"detail":   dh.detailOf(record),
+		"level":  int64(record.Level),
+		"msg":    record.Message,
+		"time":   record.Time.UnixMilli(),
+		"detail": dh.detailOf(record),
 	}
-	if dh.source && record.PC != 0 {
-		frame, _ := runtime.CallersFrames([]uintptr{record.PC}).Next()
-		params["source"] = frame.File + ":" + strconv.Itoa(frame.Line)
-	}
-
 	_, err := dh.db.NamedExecContext(ctx, dh.statement, params)
 	return err
 }
@@ -299,34 +285,16 @@ func (dh *DatabaseHandler) detailOf(record slog.Record) string {
 		attributes[attr.Key] = attr.Value.Any()
 		return true
 	})
-	if len(attributes) == 0 {
+	if dh.source && record.PC != 0 {
+		frame, _ := runtime.CallersFrames([]uintptr{record.PC}).Next()
+		attributes["source"] = frame.File + ":" + strconv.Itoa(frame.Line)
+	}
+
+	rendered, err := SerializeAttributes(dh.serializer, SerializerOption{}, attributes)
+	if err != nil {
 		return ""
 	}
-
-	if strings.EqualFold(dh.serializer, "json") {
-		encoded, err := json.Marshal(attributes)
-		if err != nil {
-			return ""
-		}
-		return string(encoded)
-	}
-
-	keys := make([]string, 0, len(attributes))
-	for key := range attributes {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-
-	var builder strings.Builder
-	for index, key := range keys {
-		if index > 0 {
-			builder.WriteString(" ")
-		}
-		builder.WriteString(key)
-		builder.WriteString("=")
-		fmt.Fprint(&builder, attributes[key])
-	}
-	return builder.String()
+	return rendered
 }
 
 // WithAttrs derives a handler that stores the attributes with every record.
@@ -339,7 +307,6 @@ func (dh *DatabaseHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 		db:         dh.db,
 		statement:  dh.statement,
 		serializer: dh.serializer,
-		listener:   dh.listener,
 		source:     dh.source,
 		attrs:      append(append([]slog.Attr(nil), dh.attrs...), attrs...),
 		group:      dh.group,
@@ -353,7 +320,6 @@ func (dh *DatabaseHandler) WithGroup(name string) slog.Handler {
 		db:         dh.db,
 		statement:  dh.statement,
 		serializer: dh.serializer,
-		listener:   dh.listener,
 		source:     dh.source,
 		attrs:      append([]slog.Attr(nil), dh.attrs...),
 		group:      dh.group + name + ".",

@@ -17,8 +17,8 @@ const (
 
 	// logInsertStatement is the statement the database handler runs. Its placeholders are the keys of the map the
 	// handler builds, so a table with extra columns only needs this line changed.
-	logInsertStatement = `INSERT INTO log (listener, level, msg, detail, created_at)
-	VALUES (:listener, :level, :msg, :detail, :time)`
+	logInsertStatement = `INSERT INTO log (level, msg, detail, created_at)
+	VALUES (:level, :msg, :detail, :time)`
 )
 
 // logEntry is what the engine actually works with: the configured entry with its level parsed and its outputs

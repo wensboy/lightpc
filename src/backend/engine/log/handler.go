@@ -115,7 +115,6 @@ func databaseHandler(serializer interLog.SerializerOption, output logOutput, ent
 		Serializer:       output.serializer.Type,
 		Db:               pool,
 		Statement:        logInsertStatement,
-		Listener:         entry.name,
 	}).WithLevel(entry.level)
 }
 
