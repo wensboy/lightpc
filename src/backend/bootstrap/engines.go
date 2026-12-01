@@ -5,6 +5,7 @@ import (
 
 	"fmt"
 	"os"
+	"path/filepath"
 
 	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
@@ -167,7 +168,14 @@ func SetupLog(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime) 
 		return &domainEngine.EngineHook{
 			Engine: engine,
 			PreStart: func(_ domainEngine.Engine) error {
-				return engineLogImpl.PrepareOutputs(entries)
+				// Where a log file lives is decided here, so the directory is made here too: the engine answers which
+				// paths are files, and this function makes room for them before the handler opens one.
+				for _, target := range engineLogImpl.FileTargets(entries) {
+					if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+						slog.Default().Warn("log output directory skipped", "path", target, "err", err)
+					}
+				}
+				return nil
 			},
 		}
 	}

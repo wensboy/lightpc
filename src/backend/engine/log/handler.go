@@ -1,10 +1,10 @@
 package engineLogImpl
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -22,31 +22,38 @@ import (
 // It runs during Init rather than at construction, because the store engine has created the root directory by then.
 // Level filtering belongs to the outer handler, so the serializer keeps its own default.
 //
-// The database output names a pool rather than a file, and the store answers it through Resource: that is the one way
-// this file reaches another engine, and it keeps the log layer free of the storage layer's types.
+// The path decides what an output is, not the handler field: a path carries a scheme, and the scheme says whether the
+// records go to a terminal, a file or a table. The handler field stays as the label the document author wrote, and a
+// value that disagrees with the path is reported rather than followed.
 func handlersFor(entry logEntry, engines map[string]domainEngine.Engine) []slog.Handler {
+	// The database engine is resolved once for the whole entry: every database output asks it for a pool, and a lookup
+	// per output would repeat the same map walk for a key that cannot change in between.
+	database, hasDatabase := engines[domainEngine.EngineDep(domainEngine.GroupStore, domainEngine.NameDb)]
+
 	handlers := make([]slog.Handler, 0, len(entry.outputs))
 	for _, output := range entry.outputs {
 		serializer := interLog.SerializerOption{AddSource: output.serializer.EnableSource}
 
-		if entry.handler == handlerDatabase {
-			// The path names the pool, not a file: the store registry keys its connections that way.
-			if pool, ok := poolOf(engines, output.path); ok {
-				handlers = append(handlers, interLog.NewDatabaseHandler(interLog.DatabaseOption{
-					SerializerOption: serializer,
-					Serializer:       output.serializer.Type,
-					Db:               pool,
-					Statement:        logInsertStatement,
-					Listener:         entry.name,
-				}).WithLevel(entry.level))
-			} else {
-				slog.Default().Warn("log output skipped", "path", output.path, "err", interError.Retrieve(engineLog.ErrKeyHandlerFailed))
-			}
+		resource, err := config.NewResource(output.path)
+		if err != nil {
+			slog.Default().Warn("log output skipped", "path", output.path,
+				"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 			continue
 		}
 
-		if entry.handler == handlerFile {
-			if filePath, ok := fileTarget(output.path, entry.name); ok {
+		switch {
+		case resource.IsLocal():
+			// A local path is either a terminal or a file, and the name after the scheme is what tells them apart.
+			switch strings.ToLower(strings.TrimPrefix(resource.String(), config.SchemeLocal+"://")) {
+			case "stdout":
+				handlers = append(handlers, consoleHandler(serializer, output, entry, os.Stdout))
+			case "stderr":
+				handlers = append(handlers, consoleHandler(serializer, output, entry, os.Stderr))
+			default:
+				filePath, ok := LocalTarget(resource, entry.name)
+				if !ok {
+					continue
+				}
 				handlers = append(handlers, interLog.NewFileHandler(interLog.FileOption{
 					SerializerOption: serializer,
 					Serializer:       output.serializer.Type,
@@ -54,80 +61,108 @@ func handlersFor(entry logEntry, engines map[string]domainEngine.Engine) []slog.
 					Mode:             int(interLog.ParseMode(output.mode)),
 				}).WithLevel(entry.level))
 			}
-			continue
-		}
 
-		out := io.Writer(os.Stdout)
-		if strings.EqualFold(output.path, "stderr") {
-			out = os.Stderr
+		case resource.IsRef():
+			// A ref names an instance another engine holds, so the records go wherever that instance is.
+			key, err := resource.ResourceRef()
+			if err != nil {
+				slog.Default().Warn("log output skipped", "path", output.path,
+					"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
+				continue
+			}
+			if hasDatabase {
+				if resource, ok := database.Resource(key); ok {
+					if pool, ok := cast.As[*sqlx.DB](resource); ok {
+						handlers = append(handlers, databaseHandler(serializer, output, entry, pool))
+						continue
+					}
+				}
+			}
+			slog.Default().Warn("log output skipped", "path", output.path,
+				"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(fmt.Errorf("resource %q is not a database", key)))
+
+		case resource.HasScheme():
+			// A driver scheme carries its own dsn, so the output names a database outright.
+			pool, err := sqlx.Open(resource.Scheme(), strings.TrimPrefix(resource.String(), resource.Scheme()+"://"))
+			if err != nil {
+				slog.Default().Warn("log output skipped", "path", output.path,
+					"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
+				continue
+			}
+			handlers = append(handlers, databaseHandler(serializer, output, entry, pool))
+
+		default:
+			slog.Default().Warn("log output skipped", "path", output.path,
+				"err", interError.Retrieve(engineLog.ErrKeyInvalidItem))
 		}
-		handlers = append(handlers, interLog.NewConsoleHandler(interLog.ConsoleOption{
-			SerializerOption: serializer,
-			Serializer:       output.serializer.Type,
-			Out:              out,
-		}).WithLevel(entry.level))
 	}
 	return handlers
 }
 
-// fileTarget resolves the configured path of a file output to the absolute path the handler writes to.
+// consoleHandler builds the handler that writes to one of the standard streams.
+func consoleHandler(serializer interLog.SerializerOption, output logOutput, entry logEntry, out io.Writer) slog.Handler {
+	return interLog.NewConsoleHandler(interLog.ConsoleOption{
+		SerializerOption: serializer,
+		Serializer:       output.serializer.Type,
+		Out:              out,
+	}).WithLevel(entry.level)
+}
+
+// databaseHandler builds the handler that inserts through pool.
+func databaseHandler(serializer interLog.SerializerOption, output logOutput, entry logEntry, pool *sqlx.DB) slog.Handler {
+	return interLog.NewDatabaseHandler(interLog.DatabaseOption{
+		SerializerOption: serializer,
+		Serializer:       output.serializer.Type,
+		Db:               pool,
+		Statement:        logInsertStatement,
+		Listener:         entry.name,
+	}).WithLevel(entry.level)
+}
+
+// FileTargets returns the absolute path of every file output in items.
+//
+// It answers what only this file knows - which outputs name a file rather than a terminal or a database - and leaves the
+// directory to the caller: creating it is a start up decision, not something a handler does while it is being built.
+func FileTargets(items []engineLog.LogEntry) []string {
+	targets := make([]string, 0, len(items))
+	for _, entry := range entriesOf(items) {
+		for _, output := range entry.outputs {
+			resource, err := config.NewResource(output.path)
+			if err != nil || !resource.IsLocal() || IsConsoleTarget(resource) {
+				continue
+			}
+			filePath, ok := LocalTarget(resource, entry.name)
+			if !ok {
+				continue
+			}
+			targets = append(targets, filePath)
+		}
+	}
+	return targets
+}
+
+// LocalTarget resolves the configured path of a file output to the absolute path the handler writes to.
 //
 // A path that names an embedded resource is refused: embedded content is read only, and a log file has to be
 // written. The reason is logged here so a misconfigured entry is visible without the engine failing.
-func fileTarget(path, name string) (string, bool) {
-	if path == "" {
-		slog.Default().Warn("log output skipped", "name", name, "err", interError.Retrieve(engineLog.ErrKeyInvalidItem))
-		return "", false
-	}
-
-	resource, err := config.NewResource(path)
-	if err != nil || resource.IsEmbed() {
-		slog.Default().Warn("log output skipped", "path", path, "err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
+func LocalTarget(resource config.Resource, name string) (string, bool) {
+	if resource.IsEmbed() {
+		slog.Default().Warn("log output skipped", "name", name,
+			"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(fmt.Errorf("embedded content is read only")))
 		return "", false
 	}
 
 	filePath, err := resource.FsPath()
 	if err != nil {
-		slog.Default().Warn("log output skipped", "path", path, "err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
+		slog.Default().Warn("log output skipped", "path", resource.String(),
+			"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 		return "", false
 	}
 	return filePath, true
 }
 
-// PrepareOutputs creates the directory of every file output.
-//
-// It is exported for the hook that wraps a log engine: deciding where a log file lives and creating the directory
-// are bootstrap concerns, while building the handler stays with the engine.
-func PrepareOutputs(items []engineLog.LogEntry) error {
-	for _, entry := range entriesOf(items) {
-		for _, output := range entry.outputs {
-			if entry.handler != handlerFile {
-				continue
-			}
-			filePath, ok := fileTarget(output.path, entry.name)
-			if !ok {
-				continue
-			}
-			if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
-				slog.Default().Warn("log output directory skipped", "path", filePath, "err", err)
-			}
-		}
-	}
-	return nil
-}
-
-// poolOf resolves one database name to its pool.
-//
-// A log group that only writes to a file never asks, so a missing database engine is not an error here: the entry simply
-// falls back to its other outputs.
-func poolOf(engines map[string]domainEngine.Engine, key string) (*sqlx.DB, bool) {
-	engine, found := engines[domainEngine.EngineDep(domainEngine.GroupStore, domainEngine.NameDb)]
-	if !found {
-		return nil, false
-	}
-	resource, ok := engine.Resource(key)
-	if !ok {
-		return nil, false
-	}
-	return cast.As[*sqlx.DB](resource)
+// IsConsoleTarget reports whether a local path names one of the standard streams rather than a file.
+func IsConsoleTarget(resource config.Resource) bool {
+	name := strings.ToLower(strings.TrimPrefix(resource.String(), config.SchemeLocal+"://"))
+	return name == "stdout" || name == "stderr"
 }
