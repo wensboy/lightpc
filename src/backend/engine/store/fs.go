@@ -89,7 +89,6 @@ func NewFS(opts ...FSOption) *FS {
 	return f
 }
 
-// Group implements domainEngine.Engine.
 // Chroot switches the active root to the named chroot, and reports whether the name exists.
 //
 // The switch is global to the engine rather than per call: a reader asks once, then uses the same client for a series of
@@ -123,6 +122,7 @@ func (f *FS) Resource(key string) (any, bool) {
 	return view, true
 }
 
+// Group implements domainEngine.Engine.
 func (f *FS) Group() string { return domainEngine.GroupStore }
 
 // Name implements domainEngine.Engine.

@@ -52,13 +52,14 @@ type Engine interface {
 	// not serve answers false rather than an error, because a resource is looked up, not requested.
 	Resource(key string) (any, bool)
 
+	// Init takes what the engine was handed and settles at init, or reports error. Nothing is checked beyond what it
+	// takes: a resource that has not arrived yet is not a fault of this phase.
 	Init(EngineContext) error
-	// TODO: 对所有 engines 补齐就绪方法, 分离校验和初始化. 解释差异:
-	// 1. 初始化: 所有资源就绪
-	// 2. 校验: 所有资源符合预期
-	// Init 处理后应当将引擎状态设置为 EngineInit, 错误设置为 EngineError
-	// Ready 处理后应当将引擎状态设置为 EngineReady, 错误设置为 EngineError
+	// Ready answers whether what Init took is usable, and reaches ready or reports error. It keeps to the minimum that
+	// makes every later call meaningless - a key value that never arrived - because everything else is answered by the
+	// call that needs it, and a start hook may run between the two phases.
 	Ready() error
+	// Start brings up whatever runs on its own, and may only follow ready.
 	Start() error
 	Restart() error
 	Stop() error

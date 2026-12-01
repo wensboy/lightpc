@@ -57,7 +57,6 @@ func NewNotice(opts ...NoticeOption) *Notice {
 	return n
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -66,6 +65,7 @@ func (n *Notice) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (n *Notice) Group() string { return domainEngine.GroupNotice }
 
 // Name implements domainEngine.Engine.

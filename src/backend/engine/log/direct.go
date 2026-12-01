@@ -61,7 +61,6 @@ func NewDirectLog(opts ...DirectOption) *DirectLog {
 	return dl
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -70,6 +69,7 @@ func (dl *DirectLog) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (dl *DirectLog) Group() string { return domainEngine.GroupLog }
 
 // Name implements domainEngine.Engine.
@@ -95,9 +95,8 @@ func (dl *DirectLog) Init(eCtx domainEngine.EngineContext) error {
 	dl.mu.Lock()
 	defer dl.mu.Unlock()
 	dl.ectx = eCtx
-	pools := poolSourceOf(eCtx.Engines)
 	for _, entry := range entriesOf(dl.entries) {
-		for _, handler := range handlersFor(entry, pools) {
+		for _, handler := range handlersFor(entry, eCtx.Engines) {
 			dl.handlers[entry.name] = handler
 		}
 	}

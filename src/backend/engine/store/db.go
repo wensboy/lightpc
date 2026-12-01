@@ -113,17 +113,6 @@ func (s *SQL) DB(key string) (engineStore.DBStore, bool) {
 	return NewSQL(WithDB(db)), true
 }
 
-// RawDB returns the pool behind key.
-//
-// It exists for a consumer that has to speak sqlx directly, such as a log handler that inserts into its own table.
-// The store contract stays the normal path: this accessor is the exception, not a second interface.
-func (s *SQL) RawDB(key string) (*sqlx.DB, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	db, found := s.pools[key]
-	return db, found
-}
-
 // DBKeys implements engineStore.DbClient: it lists every registered key.
 func (s *SQL) DBKeys() []string {
 	s.mu.RLock()
@@ -144,15 +133,22 @@ func (s *SQL) DriverOf(key string) (engineStore.Driver, bool) {
 	return driver, found
 }
 
-// Group implements domainEngine.Engine.
-// Resource implements domainEngine.Engine.
+// Resource implements domainEngine.Engine: the pool a key names.
 //
-// Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
-// which engine holds what; when one of them does hold addresses, only that implementation changes.
+// The key is the instance name the document gave the connection, which is also what DBKeys lists. The answer is the
+// *sqlx.DB rather than the store contract, because the caller that asks here is the one that has to speak the driver
+// directly - everything else goes through the store methods.
 func (s *SQL) Resource(key string) (any, bool) {
-	return nil, false
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	db, found := s.pools[key]
+	if !found {
+		return nil, false
+	}
+	return db, true
 }
 
+// Group implements domainEngine.Engine.
 func (s *SQL) Group() string { return domainEngine.GroupStore }
 
 // Name implements domainEngine.Engine.

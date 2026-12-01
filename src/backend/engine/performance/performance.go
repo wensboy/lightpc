@@ -39,7 +39,6 @@ func NewPerformance() *Performance {
 	}
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -48,6 +47,7 @@ func (p *Performance) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (p *Performance) Group() string { return domainEngine.GroupPerformance }
 
 // Name implements domainEngine.Engine.

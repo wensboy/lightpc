@@ -122,7 +122,6 @@ func NewSetting(opts ...Option) *Setting {
 	return s
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -131,6 +130,7 @@ func (s *Setting) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (s *Setting) Group() string { return domainEngine.GroupSetting }
 
 // Name implements domainEngine.Engine.

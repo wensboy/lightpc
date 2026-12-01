@@ -63,7 +63,6 @@ func NewPatternLog(opts ...PatternOption) *PatternLog {
 	return pl
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -72,6 +71,7 @@ func (pl *PatternLog) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (pl *PatternLog) Group() string { return domainEngine.GroupLog }
 
 // Name implements domainEngine.Engine.
@@ -97,9 +97,8 @@ func (pl *PatternLog) Init(eCtx domainEngine.EngineContext) error {
 	pl.mu.Lock()
 	defer pl.mu.Unlock()
 	pl.ectx = eCtx
-	pools := poolSourceOf(eCtx.Engines)
 	for _, entry := range entriesOf(pl.entries) {
-		pl.handlers[entry.name] = append(pl.handlers[entry.name], handlersFor(entry, pools)...)
+		pl.handlers[entry.name] = append(pl.handlers[entry.name], handlersFor(entry, eCtx.Engines)...)
 	}
 	pl.state = domainEngine.EngineInit
 	return nil

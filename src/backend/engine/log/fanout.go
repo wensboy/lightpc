@@ -62,7 +62,6 @@ func NewFanoutLog(opts ...FanoutOption) *FanoutLog {
 	return fl
 }
 
-// Group implements domainEngine.Engine.
 // Resource implements domainEngine.Engine.
 //
 // Nothing is addressable by key yet, so every lookup misses. The method exists so a caller can ask without knowing
@@ -71,6 +70,7 @@ func (fl *FanoutLog) Resource(key string) (any, bool) {
 	return nil, false
 }
 
+// Group implements domainEngine.Engine.
 func (fl *FanoutLog) Group() string { return domainEngine.GroupLog }
 
 // Name implements domainEngine.Engine.
@@ -95,9 +95,8 @@ func (fl *FanoutLog) Init(eCtx domainEngine.EngineContext) error {
 
 	fl.mu.Lock()
 	fl.ectx = eCtx
-	pools := poolSourceOf(eCtx.Engines)
 	for _, entry := range entriesOf(fl.entries) {
-		fl.handlers[entry.name] = append(fl.handlers[entry.name], handlersFor(entry, pools)...)
+		fl.handlers[entry.name] = append(fl.handlers[entry.name], handlersFor(entry, eCtx.Engines)...)
 	}
 	fl.state = domainEngine.EngineInit
 	fl.mu.Unlock()
