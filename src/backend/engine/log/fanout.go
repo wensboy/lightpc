@@ -99,12 +99,29 @@ func (fl *FanoutLog) Init(eCtx domainEngine.EngineContext) error {
 	for _, entry := range entriesOf(fl.entries) {
 		fl.handlers[entry.name] = append(fl.handlers[entry.name], handlersFor(entry, pools)...)
 	}
-	fl.state = domainEngine.EngineReady
+	fl.state = domainEngine.EngineInit
 	fl.mu.Unlock()
 
 	if logger, ok := fl.Logger(""); ok {
 		slog.SetDefault(logger)
 	}
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether the table holds anything to broadcast to.
+//
+// An engine with no entries answers ready: nothing is missing, a record sent to it is simply dropped.
+func (fl *FanoutLog) Ready() error {
+	fl.mu.RLock()
+	count := len(fl.handlers)
+	fl.mu.RUnlock()
+
+	if count == 0 {
+		slog.Default().Warn("log fanout engine has no entries")
+	}
+	fl.mu.Lock()
+	fl.state = domainEngine.EngineReady
+	fl.mu.Unlock()
 	return nil
 }
 
@@ -126,7 +143,10 @@ func (fl *FanoutLog) Restart() error {
 	fl.closed = false
 	eCtx := fl.ectx
 	fl.mu.Unlock()
-	return fl.Init(eCtx)
+	if err := fl.Init(eCtx); err != nil {
+		return err
+	}
+	return fl.Ready()
 }
 
 // Stop implements domainEngine.Engine. Registered handlers are kept so a restart needs no rebinding.

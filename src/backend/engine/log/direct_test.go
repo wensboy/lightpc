@@ -77,6 +77,9 @@ func TestDirectLogLifecycle(t *testing.T) {
 	if err := directLog.Init(domainEngine.EngineContext{}); err != nil {
 		t.Fatal(err)
 	}
+	if err := directLog.Ready(); err != nil {
+		t.Fatal(err)
+	}
 	if directLog.State() != domainEngine.EngineReady {
 		t.Fatalf("state = %v", directLog.State())
 	}
@@ -118,6 +121,9 @@ func TestDirectLogExposesCapabilitiesThroughCast(t *testing.T) {
 func TestDirectLogRestartKeepsHandlers(t *testing.T) {
 	directLog := NewDirectLog(WithDirectHandler("app", slog.NewTextHandler(io.Discard, nil)))
 	if err := directLog.Init(domainEngine.EngineContext{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := directLog.Ready(); err != nil {
 		t.Fatal(err)
 	}
 	if err := directLog.Stop(); err != nil {

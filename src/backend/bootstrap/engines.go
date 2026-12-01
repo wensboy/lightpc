@@ -54,9 +54,19 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 		}
 	}
 
-	fsOptions := make([]engineStoreImpl.FSOption, 0, 4)
+	fsOptions := make([]engineStoreImpl.FSOption, 0, 5)
 	if len(chroots) > 0 {
 		fsOptions = append(fsOptions, engineStoreImpl.WithChroots(chroots))
+	}
+
+	// The starting root is settled here rather than in a hook: Ready runs before the start hooks, and a store without a
+	// root has nothing to check.
+	if starting, found := chroots[settings.Fs.Root]; found {
+		fsOptions = append(fsOptions,
+			engineStoreImpl.WithRoot(starting.Path),
+			engineStoreImpl.WithFileMode(starting.FileMode),
+			engineStoreImpl.WithDirMode(starting.DirMode),
+		)
 	}
 	fsStore := engineStoreImpl.NewFS(fsOptions...)
 	er.Register(&domainEngine.EngineHook{
@@ -83,7 +93,7 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 						Wrap(fmt.Errorf("create root: %w", err))
 				}
 			}
-			return store.Validate()
+			return nil
 		},
 	})
 

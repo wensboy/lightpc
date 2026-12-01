@@ -31,6 +31,9 @@ func newTestSetting(t *testing.T) *Setting {
 	if err := s.Init(domainEngine.EngineContext{}); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.Ready(); err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 

@@ -100,6 +100,9 @@ func TestPatternLogLifecycle(t *testing.T) {
 	if err := patternLog.Init(domainEngine.EngineContext{}); err != nil {
 		t.Fatal(err)
 	}
+	if err := patternLog.Ready(); err != nil {
+		t.Fatal(err)
+	}
 	if patternLog.State() != domainEngine.EngineReady {
 		t.Fatalf("state = %v", patternLog.State())
 	}

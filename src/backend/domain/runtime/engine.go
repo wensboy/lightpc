@@ -200,6 +200,14 @@ func (er *EngineRuntime) Run() error {
 		payload.State = string(engine.State())
 		er.ebus.Emit(domainBus.EventEngineInit, payload)
 
+		if err := engine.Ready(); err != nil {
+			payload.State = string(engine.State())
+			er.ebus.Emit(domainBus.EventEngineError, payload)
+			return err
+		}
+		payload.State = string(engine.State())
+		er.ebus.Emit(domainBus.EventEngineReady, payload)
+
 		if err := engine.Start(); err != nil {
 			payload.State = string(engine.State())
 			er.ebus.Emit(domainBus.EventEngineError, payload)
@@ -207,7 +215,6 @@ func (er *EngineRuntime) Run() error {
 		}
 		payload.State = string(engine.State())
 		er.ebus.Emit(domainBus.EventEngineStart, payload)
-		er.ebus.Emit(domainBus.EventEngineReady, payload)
 	}
 	return nil
 }

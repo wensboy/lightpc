@@ -101,7 +101,25 @@ func (dl *DirectLog) Init(eCtx domainEngine.EngineContext) error {
 			dl.handlers[entry.name] = handler
 		}
 	}
+	dl.state = domainEngine.EngineInit
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether the direct table holds anything to route to.
+//
+// An engine with no entries is a document that configured the group and left it empty. It answers ready, because nothing
+// is missing: a record sent to it is simply dropped, which is what "no outputs" means.
+func (dl *DirectLog) Ready() error {
+	dl.mu.RLock()
+	count := len(dl.handlers)
+	dl.mu.RUnlock()
+
+	if count == 0 {
+		slog.Default().Warn("log direct engine has no entries")
+	}
+	dl.mu.Lock()
 	dl.state = domainEngine.EngineReady
+	dl.mu.Unlock()
 	return nil
 }
 
@@ -123,7 +141,10 @@ func (dl *DirectLog) Restart() error {
 	dl.closed = false
 	eCtx := dl.ectx
 	dl.mu.Unlock()
-	return dl.Init(eCtx)
+	if err := dl.Init(eCtx); err != nil {
+		return err
+	}
+	return dl.Ready()
 }
 
 // Stop implements domainEngine.Engine. Registered handlers are kept so a restart needs no rebinding.

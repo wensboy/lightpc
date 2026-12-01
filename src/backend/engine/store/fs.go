@@ -150,6 +150,29 @@ func (f *FS) Init(eCtx domainEngine.EngineContext) error {
 	f.ectx = eCtx
 	f.mu.Unlock()
 
+	f.setState(domainEngine.EngineInit)
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether the root the engine was given can actually be served.
+//
+// The check is separate from Init because the two answer different questions: Init takes what it is handed, Ready decides
+// whether what it took is usable. A hook may prepare the directory between them, and that preparation must not be part of
+// what Init promises.
+func (f *FS) Ready() error {
+	f.mu.Lock()
+	if f.root == "" {
+		f.mu.Unlock()
+		f.setState(domainEngine.EngineError)
+		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(errors.New("root not configured"))
+	}
+	// Resolving is not a check, it is part of taking the root: a path through a symlink would otherwise be compared
+	// against unresolved ones later.
+	if real, err := filepath.EvalSymlinks(f.root); err == nil {
+		f.root = real
+	}
+	f.mu.Unlock()
+
 	f.setState(domainEngine.EngineReady)
 	return nil
 }
@@ -172,7 +195,10 @@ func (f *FS) Restart() error {
 	f.closed = false
 	eCtx := f.ectx
 	f.mu.Unlock()
-	return f.Init(eCtx)
+	if err := f.Init(eCtx); err != nil {
+		return err
+	}
+	return f.Ready()
 }
 
 // Stop implements domainEngine.Engine by closing the engineStore.
@@ -188,29 +214,6 @@ func (f *FS) HookContext() engineStore.FsHookContext {
 		DirMode:       f.dirMode,
 		EngineContext: f.ectx,
 	}
-}
-
-// Validate checks that root exists and is a directory, then normalizes it to a real absolute path.
-// It must be called before concurrent use.
-func (f *FS) Validate() error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.root == "" {
-		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(errors.New("root not configured"))
-	}
-	real, err := filepath.EvalSymlinks(f.root)
-	if err != nil {
-		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(fmt.Errorf("eval root: %w", err))
-	}
-	info, err := os.Stat(real)
-	if err != nil {
-		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(fmt.Errorf("stat root: %w", err))
-	}
-	if !info.IsDir() {
-		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(fmt.Errorf("root is not a directory: %s", real))
-	}
-	f.root = real
-	return nil
 }
 
 // Get implements engineStore.FsClient.Get.

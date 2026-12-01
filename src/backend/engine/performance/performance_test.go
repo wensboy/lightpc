@@ -72,6 +72,9 @@ func TestRegisterRefusesWhileRunning(t *testing.T) {
 	if err := engine.Init(engineContext(t)); err != nil {
 		t.Fatal(err)
 	}
+	if err := engine.Ready(); err != nil {
+		t.Fatal(err)
+	}
 	if err := engine.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -90,6 +93,9 @@ func TestStartAndStopDriveEveryCollector(t *testing.T) {
 		}
 	}
 	if err := engine.Init(engineContext(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Ready(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,6 +125,9 @@ func TestAProducerThatRefusesDoesNotStopTheOthers(t *testing.T) {
 		}
 	}
 	if err := engine.Init(engineContext(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Ready(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,6 +164,9 @@ func TestRestartResetsEveryCollector(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := engine.Init(engineContext(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Ready(); err != nil {
 		t.Fatal(err)
 	}
 

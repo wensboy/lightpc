@@ -28,6 +28,9 @@ func TestFSInitRegistersStoreErrors(t *testing.T) {
 	if err := fsStore.Init(newEngineContext()); err != nil {
 		t.Fatal(err)
 	}
+	if err := fsStore.Ready(); err != nil {
+		t.Fatal(err)
+	}
 
 	notFound := interError.Retrieve(engineStore.ErrKeyNotFound)
 	if notFound.Code != interError.ErrCodeNotExist || notFound.Kind != "Not Exist" {
@@ -49,25 +52,35 @@ func TestFSMissingFileReusesRegisteredError(t *testing.T) {
 	}
 }
 
-func TestFSInitWithoutRootStaysReady(t *testing.T) {
+func TestFSInitWithoutRootSettlesAsInit(t *testing.T) {
 	fsStore := NewFS()
 
-	// Preparing the root is a hook concern, so Init succeeds and only Validate reports the missing directory.
+	// Preparing the root is a hook concern, so Init succeeds and settles at init; Ready is what refuses the missing
+	// directory.
 	if err := fsStore.Init(newEngineContext()); err != nil {
 		t.Fatalf("init: %v", err)
 	}
-	if state := fsStore.State(); state != domainEngine.EngineReady {
+	if state := fsStore.State(); state != domainEngine.EngineInit {
 		t.Fatalf("state = %v", state)
 	}
-	if err := fsStore.Validate(); !errors.Is(err, interError.Retrieve(engineStore.ErrKeyInvalid)) {
-		t.Fatalf("validate err = %v", err)
+	if err := fsStore.Ready(); err == nil {
+		t.Fatal("ready must refuse a store without a root")
+	}
+	if state := fsStore.State(); state != domainEngine.EngineError {
+		t.Fatalf("state after ready = %v", state)
+	}
+	if err := fsStore.Ready(); !errors.Is(err, interError.Retrieve(engineStore.ErrKeyInvalid)) {
+		t.Fatalf("ready err = %v", err)
 	}
 }
 
 func TestSQLInitWithoutPoolReportsInvalid(t *testing.T) {
 	sqlStore := NewSQL()
 
-	err := sqlStore.Init(newEngineContext())
+	if err := sqlStore.Init(newEngineContext()); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	err := sqlStore.Ready()
 	if !errors.Is(err, interError.Retrieve(engineStore.ErrKeyInvalid)) {
 		t.Fatalf("err = %v", err)
 	}
@@ -175,7 +188,7 @@ func TestFSHookContextReportsThePreparedState(t *testing.T) {
 	if err := os.MkdirAll(ctx.Root, ctx.DirMode); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := fsStore.Validate(); err != nil {
+	if err := fsStore.Ready(); err != nil {
 		t.Fatalf("validate: %v", err)
 	}
 }
@@ -183,6 +196,9 @@ func TestFSHookContextReportsThePreparedState(t *testing.T) {
 func TestFSStopClosesTheStore(t *testing.T) {
 	fsStore := NewFS(WithRoot(t.TempDir()))
 	if err := fsStore.Init(domainEngine.EngineContext{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fsStore.Ready(); err != nil {
 		t.Fatal(err)
 	}
 	if err := fsStore.Start(); err != nil {

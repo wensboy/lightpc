@@ -160,9 +160,25 @@ func (s *Setting) Init(eCtx domainEngine.EngineContext) error {
 	if _, found := s.layerIndex(s.runtime); !found {
 		s.layers = append(s.layers, engineSetting.Layer{Name: s.runtime, Mode: engineSetting.ModeReadWrite})
 	}
-	s.state = domainEngine.EngineReady
+	s.state = domainEngine.EngineInit
 	s.mu.Unlock()
 
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether any layer was configured.
+//
+// The runtime layer alone is not enough: it holds unsaved edits and starts empty, so an engine with nothing but that would
+// answer every read with a zero value and hide what the document failed to supply.
+func (s *Setting) Ready() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.layers) <= 1 {
+		s.state = domainEngine.EngineError
+		return interError.Retrieve(engineSetting.ErrKeyNotReady).
+			Wrap(fmt.Errorf("setting engine has no configured layer"))
+	}
+	s.state = domainEngine.EngineReady
 	return nil
 }
 
@@ -193,7 +209,10 @@ func (s *Setting) Restart() error {
 	s.closed = false
 	eCtx := s.ectx
 	s.mu.Unlock()
-	return s.Init(eCtx)
+	if err := s.Init(eCtx); err != nil {
+		return err
+	}
+	return s.Ready()
 }
 
 // Stop implements domainEngine.Engine by releasing every watcher.

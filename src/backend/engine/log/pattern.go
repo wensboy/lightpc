@@ -101,7 +101,24 @@ func (pl *PatternLog) Init(eCtx domainEngine.EngineContext) error {
 	for _, entry := range entriesOf(pl.entries) {
 		pl.handlers[entry.name] = append(pl.handlers[entry.name], handlersFor(entry, pools)...)
 	}
+	pl.state = domainEngine.EngineInit
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether any pattern was registered.
+//
+// An engine with no patterns answers ready: nothing is missing, a record that matches nothing is dropped.
+func (pl *PatternLog) Ready() error {
+	pl.mu.RLock()
+	count := len(pl.handlers)
+	pl.mu.RUnlock()
+
+	if count == 0 {
+		slog.Default().Warn("log pattern engine has no patterns")
+	}
+	pl.mu.Lock()
 	pl.state = domainEngine.EngineReady
+	pl.mu.Unlock()
 	return nil
 }
 
@@ -123,7 +140,10 @@ func (pl *PatternLog) Restart() error {
 	pl.closed = false
 	eCtx := pl.ectx
 	pl.mu.Unlock()
-	return pl.Init(eCtx)
+	if err := pl.Init(eCtx); err != nil {
+		return err
+	}
+	return pl.Ready()
 }
 
 // Stop implements domainEngine.Engine. Registered handlers are kept so a restart needs no rebinding.

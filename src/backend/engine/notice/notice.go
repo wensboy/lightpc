@@ -91,22 +91,29 @@ func (n *Notice) Init(eCtx domainEngine.EngineContext) error {
 	}
 
 	n.mu.Lock()
+	n.ectx = eCtx
+	n.ring = make([]engineNotice.Record, 0, max(n.size, 0))
+	n.next = 0
+	n.closed = false
+	n.state = domainEngine.EngineInit
+	n.mu.Unlock()
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether the ring was given a length.
+//
+// A length that never arrived is a document mistake rather than an empty ring, and picking one here would hide it from
+// whoever reads the configuration next.
+func (n *Notice) Ready() error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	if n.size <= 0 {
-		n.mu.Unlock()
-		// A ring without a length is a document that never said how long it should be, and picking one here would hide
-		// that from whoever reads the configuration next.
+		n.state = domainEngine.EngineError
 		return interError.Retrieve(engineNotice.ErrKeyNotReady).
 			Wrap(fmt.Errorf("notice ring length is unset"))
 	}
-	n.ectx = eCtx
-	n.ring = make([]engineNotice.Record, 0, n.size)
-	n.next = 0
-	n.closed = false
 	n.state = domainEngine.EngineReady
-	size := n.size
-	n.mu.Unlock()
-
-	slog.Default().Warn("notice engine ready", "buf", size)
+	slog.Default().Warn("notice engine ready", "buf", n.size)
 	return nil
 }
 
@@ -127,7 +134,10 @@ func (n *Notice) Restart() error {
 	n.mu.Lock()
 	eCtx := n.ectx
 	n.mu.Unlock()
-	return n.Init(eCtx)
+	if err := n.Init(eCtx); err != nil {
+		return err
+	}
+	return n.Ready()
 }
 
 // Stop implements domainEngine.Engine. The ring is process state, so stopping drops what is in it.

@@ -43,6 +43,11 @@ func (s *stubEngine) Init(eCtx domainEngine.EngineContext) error {
 	return nil
 }
 
+func (s *stubEngine) Ready() error {
+	s.state = domainEngine.EngineReady
+	return nil
+}
+
 func (s *stubEngine) Start() error {
 	if s.startErr != nil {
 		s.state = domainEngine.EngineError
@@ -147,7 +152,7 @@ func TestEngineRuntimeRunStartError(t *testing.T) {
 func TestEngineRuntimeRunEmitsParsablePayload(t *testing.T) {
 	var received []domainEngine.EngineStatePayload
 	engineRuntime := NewEngineRuntime()
-	engineRuntime.ebus.On(domainBus.EventEngineReady, func(payload any) {
+	engineRuntime.ebus.On(domainBus.EventEngineStart, func(payload any) {
 		// The emitter sends the named type, so a listener asserts it directly rather than decoding a map.
 		event, ok := cast.As[domainEngine.EngineStatePayload](payload)
 		if !ok {

@@ -7,6 +7,7 @@ import (
 
 const (
 	EnginePending EngineState = "pending" // 等待
+	EngineInit    EngineState = "init"    // 创建
 	EngineReady   EngineState = "ready"   // 就绪
 	EngineRunning EngineState = "running" // 运行
 	EngineStopped EngineState = "stopped" // 停止
@@ -52,6 +53,12 @@ type Engine interface {
 	Resource(key string) (any, bool)
 
 	Init(EngineContext) error
+	// TODO: 对所有 engines 补齐就绪方法, 分离校验和初始化. 解释差异:
+	// 1. 初始化: 所有资源就绪
+	// 2. 校验: 所有资源符合预期
+	// Init 处理后应当将引擎状态设置为 EngineInit, 错误设置为 EngineError
+	// Ready 处理后应当将引擎状态设置为 EngineReady, 错误设置为 EngineError
+	Ready() error
 	Start() error
 	Restart() error
 	Stop() error

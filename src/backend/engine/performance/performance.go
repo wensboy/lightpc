@@ -72,6 +72,20 @@ func (p *Performance) Init(eCtx domainEngine.EngineContext) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.ectx = eCtx
+	p.state = domainEngine.EngineInit
+	return nil
+}
+
+// Ready implements domainEngine.Engine: it reports whether any collector was registered.
+//
+// An engine with no producers answers ready with a warning: nothing is configured to fail, and the panel shows its empty
+// state rather than an error.
+func (p *Performance) Ready() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.collectors) == 0 {
+		slog.Default().Warn("performance engine has no collectors")
+	}
 	p.state = domainEngine.EngineReady
 	return nil
 }

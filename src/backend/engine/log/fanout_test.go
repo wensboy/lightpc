@@ -97,6 +97,9 @@ func TestFanoutLogLifecycle(t *testing.T) {
 	if err := fanoutLog.Init(domainEngine.EngineContext{}); err != nil {
 		t.Fatal(err)
 	}
+	if err := fanoutLog.Ready(); err != nil {
+		t.Fatal(err)
+	}
 	if fanoutLog.State() != domainEngine.EngineReady {
 		t.Fatalf("state = %v", fanoutLog.State())
 	}

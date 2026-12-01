@@ -180,11 +180,19 @@ func (s *SQL) Init(eCtx domainEngine.EngineContext) error {
 	s.ectx = eCtx
 	s.mu.Unlock()
 
-	if err := s.Validate(); err != nil {
-		s.setState(domainEngine.EngineError)
-		return err
-	}
+	s.setState(domainEngine.EngineInit)
+	return nil
+}
 
+// Ready implements domainEngine.Engine: it reports whether a pool was handed over.
+func (s *SQL) Ready() error {
+	s.mu.RLock()
+	configured := s.db != nil
+	s.mu.RUnlock()
+	if !configured {
+		s.setState(domainEngine.EngineError)
+		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(errors.New("db not configured"))
+	}
 	s.setState(domainEngine.EngineReady)
 	return nil
 }
@@ -207,7 +215,10 @@ func (s *SQL) Restart() error {
 	s.closed = false
 	eCtx := s.ectx
 	s.mu.Unlock()
-	return s.Init(eCtx)
+	if err := s.Init(eCtx); err != nil {
+		return err
+	}
+	return s.Ready()
 }
 
 // Stop implements domainEngine.Engine by closing the engineStore.
@@ -220,15 +231,6 @@ func (s *SQL) HookContext() engineStore.DbHookContext {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return engineStore.DbHookContext{EngineContext: s.ectx}
-}
-
-func (s *SQL) Validate() error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.db == nil {
-		return interError.Retrieve(engineStore.ErrKeyInvalid).Wrap(errors.New("db not configured"))
-	}
-	return nil
 }
 
 // Dispatch implements engineStore.Dispatcher.
