@@ -26,6 +26,17 @@ var Errors = []interError.Option{
 	{Key: ErrKeyNotAuthenticated, Code: interError.ErrCodeNotExist, Msg: "session: not signed in"},
 }
 
+// Config maps runtime.services.session.
+//
+// Expiration is a string rather than a duration: the document writes "<number> <unit>", and turning that into a duration
+// is the service's job once, at start up, rather than every time it is needed.
+type Config struct {
+	// Expiration is how long a session stays valid.
+	Expiration string `json:"expiration"`
+	// Database names the entry the session tables live in.
+	Database string `json:"database"`
+}
+
 // AuthMetaDto is what the front end sends back on every call that acts on the current session.
 //
 // It carries no secret: the pair identifies which rows to look at, and the backend decides from the stored

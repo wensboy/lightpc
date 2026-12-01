@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
 	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
@@ -55,25 +56,12 @@ func (s *HelpService) Init(sCtx domainService.ServiceContext) error {
 	}
 	s.fileStore = fileStore
 
-	if sCtx.AppCtx == nil || sCtx.AppCtx.ConfigContext == nil {
-		slog.Default().Warn("help service without configuration, no documentation will be listed")
-		return nil
+	settings := domainContext.Decode[serviceHelp.Config](sCtx.AppCtx.ConfigContext, configKey)
+	if len(settings.Docs) == 0 {
+		return interError.Retrieve(serviceHelp.ErrKeyUnconfigured).
+			Wrap(fmt.Errorf("no documentation directory is configured"))
 	}
-	value, found := sCtx.AppCtx.ConfigContext.Lookup(rootsKey)
-	if !found {
-		slog.Default().Warn("help service found no documentation directories", "key", rootsKey)
-		return nil
-	}
-	list, ok := cast.To[[]any](value)
-	if !ok {
-		slog.Default().Warn("help service found a malformed documentation list", "key", rootsKey)
-		return nil
-	}
-	for _, entry := range list {
-		if root, ok := cast.To[string](entry); ok && root != "" {
-			s.roots = append(s.roots, root)
-		}
-	}
+	s.roots = append(s.roots, settings.Docs...)
 
 	s.index()
 	slog.Default().Warn("help service ready", "roots", s.roots, "versions", len(s.versions))

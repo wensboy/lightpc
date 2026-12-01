@@ -8,11 +8,8 @@ import (
 	"time"
 
 	domainBus "github.com/wensboy/lightpc/backend/domain/bus"
-	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
 	serviceSession "github.com/wensboy/lightpc/backend/domain/service/session"
-	"github.com/wensboy/lightpc/backend/internal/cast"
-	"github.com/wensboy/lightpc/backend/internal/config"
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
@@ -42,43 +39,16 @@ const databaseKey = "default.runtime.services.session.database"
 // softDeleteKey controls whether a removal keeps the rows.
 const softDeleteKey = "default.runtime.services.softDelete"
 
-// stringValue reads a text setting, returning an empty string when it is absent.
-func stringValue(cfg domainContext.ConfigContext, key string) string {
-	value, found := cfg.Lookup(key)
-	if !found {
-		return ""
-	}
-	text, _ := cast.To[string](value)
-	return text
-}
+// configKey is the subtree the service reads.
+const configKey = "default.runtime.services.session"
 
-// boolValue reads a boolean setting, falling back to the given default.
-func boolValue(cfg domainContext.ConfigContext, key string, fallback bool) bool {
-	value, found := cfg.Lookup(key)
-	if !found {
-		return fallback
-	}
-	flag, ok := cast.To[bool](value)
-	if !ok {
-		return fallback
-	}
-	return flag
-}
+// servicesKey is the subtree the switches shared across services live in.
+const servicesKey = "default.runtime.services"
 
-// durationValue reads a value written as "<number> <unit>", falling back when it is absent or malformed.
-//
-// Parsing goes through internal/config so the document keeps one notation for every sized field, and the unit
-// stays in the document rather than in a comment.
-func durationValue(cfg domainContext.ConfigContext, key string, fallback time.Duration) time.Duration {
-	text := stringValue(cfg, key)
-	if text == "" {
-		return fallback
-	}
-	parsed, err := config.ParseDuration(text)
-	if err != nil {
-		return fallback
-	}
-	return parsed
+// sharedConfig holds the settings that belong to every service rather than to one.
+type sharedConfig struct {
+	// SoftDelete keeps a removed row instead of deleting it.
+	SoftDelete bool `json:"softDelete"`
 }
 
 // identifier builds the uid of a new account. It stays stable for the lifetime of the row, which is why the

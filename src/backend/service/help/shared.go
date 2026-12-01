@@ -9,8 +9,8 @@ const (
 	// metaName is the file every documentation directory carries.
 	metaName = "meta.json"
 
-	// rootsKey names the configured documentation directories.
-	rootsKey = "default.runtime.services.docs"
+	// configKey is the subtree the service reads.
+	configKey = "default.runtime.services.docs"
 )
 
 // decodeMeta reads one meta.json.

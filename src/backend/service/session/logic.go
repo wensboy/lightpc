@@ -9,12 +9,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	domainBus "github.com/wensboy/lightpc/backend/domain/bus"
+	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
 	engineNotice "github.com/wensboy/lightpc/backend/domain/engine/notice"
 	engineStore "github.com/wensboy/lightpc/backend/domain/engine/store"
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
 	serviceSession "github.com/wensboy/lightpc/backend/domain/service/session"
 	"github.com/wensboy/lightpc/backend/internal/cast"
+	"github.com/wensboy/lightpc/backend/internal/config"
 	interError "github.com/wensboy/lightpc/backend/internal/error"
 )
 
@@ -86,12 +88,26 @@ func (s *SessionService) Init(sCtx domainService.ServiceContext) error {
 		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing)
 	}
 
-	key := ""
-	if sCtx.AppCtx != nil && sCtx.AppCtx.ConfigContext != nil {
-		key = stringValue(sCtx.AppCtx.ConfigContext, databaseKey)
-		s.softDelete = boolValue(sCtx.AppCtx.ConfigContext, softDeleteKey, true)
-		s.expiration = durationValue(sCtx.AppCtx.ConfigContext, expirationKey, 2*time.Hour)
+	settings := domainContext.Decode[serviceSession.Config](sCtx.AppCtx.ConfigContext, configKey)
+	if settings.Expiration == "" {
+		s.state = domainEngine.EngineError
+		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing).
+			Wrap(fmt.Errorf("session expiration is not configured"))
 	}
+	expiration, err := config.ParseDuration(settings.Expiration)
+	if err != nil {
+		s.state = domainEngine.EngineError
+		return interError.Retrieve(serviceSession.ErrKeyDatabaseMissing).
+			Wrap(fmt.Errorf("session expiration: %w", err))
+	}
+
+	// The two switches sit above the service subtree because they are shared across services, so they are read as their
+	// own small structure rather than folded into Config.
+	shared := domainContext.Decode[sharedConfig](sCtx.AppCtx.ConfigContext, servicesKey)
+	s.softDelete = shared.SoftDelete
+	s.expiration = expiration
+
+	key := settings.Database
 	if key == "" {
 		keys := registry.DBKeys()
 		if len(keys) == 0 {
