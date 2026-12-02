@@ -79,6 +79,9 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
   const [listener, setListener] = useState('')
   const [groups, setGroups] = useState<LogGroupDto[]>([])
   const [group, setGroup] = useState('')
+  // Nothing is read until the group is settled. Reading first and narrowing after is what made the list flicker: the
+  // empty binding lets every record through, so the panel drew the whole table and then shrank a moment later.
+  const [ready, setReady] = useState(false)
   const [enabled, setEnabled] = useState<LevelKey[]>(levels.map((entry) => entry.key))
   const [pattern, setPattern] = useState('')
   const [autoScroll, setAutoScroll] = useState(true)
@@ -136,23 +139,42 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
     }
   }, [])
 
+  // The first read waits for the groups, and the binding is sent before it: a group that exists is selected, and only a
+  // source with no group at all falls back to reading everything. Either way the panel draws once, already narrowed.
   useEffect(() => {
     if (listener === '') {
       return
     }
     let cancelled = false
-    void logService
-      .groups(listener)
-      .then((entries) => {
-        if (cancelled) {
-          return
-        }
-        setGroups(entries)
-        // Selecting the first group is what makes the list show anything on the first open: an empty binding lets
-        // everything through, and a record without a group is filed under the default one.
-        setGroup((current) => current || entries[0]?.name || '')
-      })
-      .catch(() => undefined)
+    setReady(false)
+
+    const settle = async () => {
+      let entries: LogGroupDto[] = []
+      try {
+        entries = await logService.groups(listener)
+      } catch {
+        // A source that cannot list its groups is read without one rather than not at all.
+      }
+      if (cancelled) {
+        return
+      }
+
+      const next = entries[0]?.name ?? ''
+      setGroups(entries)
+      setGroup(next)
+
+      try {
+        await logService.setFilter({ levels: levels.map((entry) => entry.value), pattern: '', group: next })
+      } catch {
+        // The read still happens; it just runs against whatever binding the backend already holds.
+      }
+      if (cancelled) {
+        return
+      }
+      setReady(true)
+    }
+
+    void settle()
     return () => {
       cancelled = true
     }
@@ -173,14 +195,21 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
   // Poll on the configured interval. The effect restarts when the source or the interval changes, so a switch never
   // leaves a timer pointing at the previous source.
   useEffect(() => {
+    if (!ready) {
+      return
+    }
     void load(listener)
     const timer = window.setInterval(() => void load(listener), refreshInterval)
     return () => window.clearInterval(timer)
-  }, [listener, refreshInterval, load])
+  }, [ready, listener, refreshInterval, load])
 
   // Filter changes are debounced: the parameters are sent once the user stops moving, then the list is read again so
   // the result is immediate rather than waiting for the next tick.
   useEffect(() => {
+    // The opening binding is sent while the group settles, so this one only answers the toolbar afterwards.
+    if (!ready) {
+      return
+    }
     const allowed = levels.filter((entry) => enabled.includes(entry.key)).map((entry) => entry.value)
     const timer = window.setTimeout(() => {
       void logService
@@ -189,7 +218,7 @@ export function ConsoleLogView({ leading }: ConsoleLogViewProps) {
         .catch(() => undefined)
     }, debounce)
     return () => window.clearTimeout(timer)
-  }, [enabled, pattern, group, listener, load])
+  }, [ready, enabled, pattern, group, listener, load])
 
   // While auto scroll is on, every new record pulls the view to the last one. The effect runs after the list has been
   // measured, which is why it can address the final index rather than guessing an offset.
