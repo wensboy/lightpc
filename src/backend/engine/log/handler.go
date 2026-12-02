@@ -36,7 +36,7 @@ func handlersFor(entry logEntry, engines map[string]domainEngine.Engine) []slog.
 
 		resource, err := config.NewResource(output.path)
 		if err != nil {
-			slog.Default().Warn("log output skipped", "path", output.path,
+			slog.Default().Warn("log output skipped", "group", "log", "path", output.path,
 				"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 			continue
 		}
@@ -66,7 +66,7 @@ func handlersFor(entry logEntry, engines map[string]domainEngine.Engine) []slog.
 			// A ref names an instance another engine holds, so the records go wherever that instance is.
 			key, err := resource.ResourceRef()
 			if err != nil {
-				slog.Default().Warn("log output skipped", "path", output.path,
+				slog.Default().Warn("log output skipped", "group", "log", "path", output.path,
 					"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 				continue
 			}
@@ -78,21 +78,21 @@ func handlersFor(entry logEntry, engines map[string]domainEngine.Engine) []slog.
 					}
 				}
 			}
-			slog.Default().Warn("log output skipped", "path", output.path,
+			slog.Default().Warn("log output skipped", "group", "log", "path", output.path,
 				"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(fmt.Errorf("resource %q is not a database", key)))
 
 		case resource.HasScheme():
 			// A driver scheme carries its own dsn, so the output names a database outright.
 			pool, err := sqlx.Open(resource.Scheme(), strings.TrimPrefix(resource.String(), resource.Scheme()+"://"))
 			if err != nil {
-				slog.Default().Warn("log output skipped", "path", output.path,
+				slog.Default().Warn("log output skipped", "group", "log", "path", output.path,
 					"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 				continue
 			}
 			handlers = append(handlers, databaseHandler(serializer, output, entry, pool))
 
 		default:
-			slog.Default().Warn("log output skipped", "path", output.path,
+			slog.Default().Warn("log output skipped", "group", "log", "path", output.path,
 				"err", interError.Retrieve(engineLog.ErrKeyInvalidItem))
 		}
 	}
@@ -146,14 +146,14 @@ func FileTargets(items []engineLog.LogEntry) []string {
 // written. The reason is logged here so a misconfigured entry is visible without the engine failing.
 func LocalTarget(resource config.Resource, name string) (string, bool) {
 	if resource.IsEmbed() {
-		slog.Default().Warn("log output skipped", "name", name,
+		slog.Default().Warn("log output skipped", "group", "log", "name", name,
 			"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(fmt.Errorf("embedded content is read only")))
 		return "", false
 	}
 
 	filePath, err := resource.FsPath()
 	if err != nil {
-		slog.Default().Warn("log output skipped", "path", resource.String(),
+		slog.Default().Warn("log output skipped", "group", "log", "path", resource.String(),
 			"err", interError.Retrieve(engineLog.ErrKeyHandlerFailed).Wrap(err))
 		return "", false
 	}

@@ -65,7 +65,7 @@ func entriesOf(items []engineLog.LogEntry) []logEntry {
 	for _, item := range items {
 		outputs := outputsOf(item)
 		if len(outputs) == 0 {
-			slog.Default().Warn("log item skipped", "name", item.Name, "err", interError.Retrieve(engineLog.ErrKeyInvalidItem))
+			slog.Default().Warn("log item skipped", "group", "log", "name", item.Name, "err", interError.Retrieve(engineLog.ErrKeyInvalidItem))
 			continue
 		}
 		entries = append(entries, logEntry{

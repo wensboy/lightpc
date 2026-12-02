@@ -14,10 +14,6 @@ import (
 // second set of values in code.
 const configKey = "default.runtime.services.log"
 
-// defaultGroup is the group a record without one is filed under. It is a reading convention rather than a configuration
-// value: a record that names no group still has to appear in the group whose name says "everything".
-const defaultGroup = "global"
-
 // Filter names the document uses to select an implementation.
 const (
 	filterGroup   = "group.filter.log.services"
@@ -40,9 +36,9 @@ type patternFilter = interLog.BoundFilter[serviceLog.LogRecordDto, string]
 
 // groupFilter keeps the records filed under one group.
 //
-// A group is a value inside detail rather than a column, so the filter decodes detail to read it. A record that carries
-// no group is filed under defaultGroup: it was written by someone who did not care which group it belonged to, and
-// leaving it out would make it invisible in every view.
+// A group is a value inside detail rather than a column, so the filter decodes detail to read it. An empty group lets
+// everything through: it is what the toolbar holds before a reader picks one, and what the document sets when the panel
+// should start with no narrowing at all.
 type groupFilter = interLog.BoundFilter[serviceLog.LogRecordDto, string]
 
 // NewLevelFilter builds the level step.
@@ -120,7 +116,7 @@ func buildFilters(steps []serviceLog.FilterConfig) (
 ) {
 	levels := NewLevelFilter(nil)
 	pattern := NewPatternFilter("")
-	group := NewGroupFilter(defaultGroup)
+	group := NewGroupFilter("")
 
 	chain := make([]interLog.Filter[serviceLog.LogRecordDto], 0, len(steps))
 	for _, step := range steps {
@@ -161,18 +157,18 @@ func textOf(params map[string]any, key string) string {
 	return value
 }
 
-// groupOf reads the group a record names, or the default when it names none.
+// groupOf reads the group a record names, or the empty string when it names none.
+//
+// An unnamed record is not filed anywhere: the filter matches on a name the reader picked, and putting an unnamed record
+// into a bucket of its own would invent a group the writer never chose.
 func groupOf(detail string) string {
 	if detail == "" {
-		return defaultGroup
+		return ""
 	}
 	var decoded map[string]any
 	if err := json.Unmarshal([]byte(detail), &decoded); err != nil {
-		return defaultGroup
+		return ""
 	}
 	group, _ := decoded["group"].(string)
-	if group == "" {
-		return defaultGroup
-	}
 	return group
 }

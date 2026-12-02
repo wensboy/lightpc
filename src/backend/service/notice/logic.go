@@ -87,7 +87,7 @@ func (s *NoticeService) Init(sCtx domainService.ServiceContext) error {
 	s.clearedAt = 0
 	s.mu.Unlock()
 
-	slog.Default().Warn("notice service ready", "history", s.limit())
+	slog.Default().Warn("notice service ready", "group", "notice", "history", s.limit())
 	return nil
 }
 

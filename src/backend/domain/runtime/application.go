@@ -68,7 +68,7 @@ func (ar *AppRuntime) Run() {
 	if ar.er != nil {
 		ar.er.WithAppBus(ar.appBus)
 		if err := ar.er.Run(); err != nil {
-			slog.Default().Warn("engine runtime failed", "err", err)
+			slog.Default().Warn("engine runtime failed", "group", "runtime", "err", err)
 		}
 	}
 	if ar.sr != nil {

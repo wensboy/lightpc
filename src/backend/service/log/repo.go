@@ -56,7 +56,7 @@ func groupsIn(records []serviceLog.LogRecordDto) []string {
 	seen := map[string]struct{}{}
 	for _, record := range records {
 		group := groupOf(record.Detail)
-		if group == defaultGroup {
+		if group == "" {
 			continue
 		}
 		seen[group] = struct{}{}

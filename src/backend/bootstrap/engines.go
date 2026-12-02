@@ -39,12 +39,12 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 	for _, declared := range settings.Fs.Chroots {
 		resource, err := config.NewResource(declared.Path)
 		if err != nil {
-			slog.Default().Warn("store chroot skipped", "name", declared.Name, "err", err)
+			slog.Default().Warn("store chroot skipped", "group", "bootstrap", "name", declared.Name, "err", err)
 			continue
 		}
 		resolved, err := resource.FsPath()
 		if err != nil {
-			slog.Default().Warn("store chroot skipped", "name", declared.Name, "err", err)
+			slog.Default().Warn("store chroot skipped", "group", "bootstrap", "name", declared.Name, "err", err)
 			continue
 		}
 		chroots[declared.Name] = engineStoreImpl.Chroot{
@@ -113,24 +113,24 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 		// Checked before opening: for a file backed driver, opening is what creates the file, so a
 		// duplicate entry must be rejected while it still has no side effect.
 		if sqlStore.HasKey(key) {
-			slog.Default().Warn("db duplicate key skipped", "key", key)
+			slog.Default().Warn("db duplicate key skipped", "group", "bootstrap", "key", key)
 			continue
 		}
 
 		database, err := engineStoreImpl.OpenDB(config)
 		if err != nil {
-			slog.Default().Warn("db open failed", "name", config.Name, "err", err)
+			slog.Default().Warn("db open failed", "group", "bootstrap", "name", config.Name, "err", err)
 			continue
 		}
 		if !sqlStore.Register(key, config.Driver, database) {
 			// A concurrent registration would land here; close what was opened so it cannot leak.
-			slog.Default().Warn("db duplicate key skipped", "key", key)
+			slog.Default().Warn("db duplicate key skipped", "group", "bootstrap", "key", key)
 			_ = database.Close()
 			continue
 		}
 		dsn, err := config.DSNString()
 		if err != nil {
-			slog.Default().Warn("db migrations skipped", "name", config.Name, "err", err)
+			slog.Default().Warn("db migrations skipped", "group", "bootstrap", "name", config.Name, "err", err)
 			continue
 		}
 		queue = append(queue, pending{dsn: dsn, driver: config.Driver, migrations: config.Migrations})
@@ -147,7 +147,7 @@ func SetupStore(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime
 			// The entry point mounts the data directory, so every migration resource is a path below it.
 			appCtx := store.HookContext().EngineContext.AppCtx
 			if appCtx == nil || appCtx.EmbedContext["/data"] == nil {
-				slog.Default().Warn("db migrations skipped", "reason", "no embedded tree")
+				slog.Default().Warn("db migrations skipped", "group", "bootstrap", "reason", "no embedded tree")
 				return nil
 			}
 			assets := appCtx.EmbedContext["/data"]
@@ -172,7 +172,7 @@ func SetupLog(cfg domainContext.ConfigContext, er *domainRuntime.EngineRuntime) 
 				// paths are files, and this function makes room for them before the handler opens one.
 				for _, target := range engineLogImpl.FileTargets(entries) {
 					if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-						slog.Default().Warn("log output directory skipped", "path", target, "err", err)
+						slog.Default().Warn("log output directory skipped", "group", "bootstrap", "path", target, "err", err)
 					}
 				}
 				return nil
@@ -272,14 +272,14 @@ func SetupPerformance(cfg domainContext.ConfigContext, er *domainRuntime.EngineR
 		default:
 			// A name this build does not implement is skipped rather than fatal: the document may name a group that
 			// arrives in a later build, and a missing panel is smaller than an application that will not run.
-			slog.Default().Warn("performance collector unknown", "group", metric.Group)
+			slog.Default().Warn("performance collector unknown", "group", "bootstrap", "group", metric.Group)
 			continue
 		}
 
 		// A duplicate or a collector rejected after start up is reported rather than fatal: the others still produce,
 		// and a missing group shows as an empty panel instead of a failed launch.
 		if err := engine.Register(collector); err != nil {
-			slog.Default().Warn("performance collector rejected", "group", group, "err", err)
+			slog.Default().Warn("performance collector rejected", "group", "bootstrap", "group", group, "err", err)
 		}
 	}
 	er.Register(engine)

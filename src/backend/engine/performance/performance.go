@@ -112,13 +112,13 @@ func (p *Performance) Start() error {
 
 	for group, collector := range collectors {
 		if err := collector.Start(); err != nil {
-			slog.Default().Warn("performance collector failed to start", "group", group, "err", err)
+			slog.Default().Warn("performance collector failed to start", "group", "performance", "group", group, "err", err)
 		}
 	}
 
 	// The line a reader looks for when the panel stays empty: it says the producers started, so a missing group is told
 	// apart from an engine that never ran.
-	slog.Default().Warn("performance engine ready", "groups", len(collectors))
+	slog.Default().Warn("performance engine ready", "group", "performance", "groups", len(collectors))
 	return nil
 }
 
@@ -131,7 +131,7 @@ func (p *Performance) Stop() error {
 
 	for group, collector := range collectors {
 		if err := collector.Stop(); err != nil {
-			slog.Default().Warn("performance collector failed to stop", "group", group, "err", err)
+			slog.Default().Warn("performance collector failed to stop", "group", "performance", "group", group, "err", err)
 		}
 	}
 	return nil

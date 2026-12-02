@@ -113,7 +113,7 @@ func (n *Notice) Ready() error {
 			Wrap(fmt.Errorf("notice ring length is unset"))
 	}
 	n.state = domainEngine.EngineReady
-	slog.Default().Warn("notice engine ready", "buf", n.size)
+	slog.Default().Warn("notice engine ready", "group", "notice", "buf", n.size)
 	return nil
 }
 

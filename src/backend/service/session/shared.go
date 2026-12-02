@@ -165,7 +165,7 @@ func (s *SessionService) expire(auth serviceSession.AuthMetaDto) {
 	s.mu.Unlock()
 
 	key := pairKey(auth)
-	slog.Default().Warn("session window closed", "pair", key)
+	slog.Default().Warn("session window closed", "group", "session", "pair", key)
 	if bus != nil {
 		bus.Emit(domainBus.EventSessionExpired, key)
 	}

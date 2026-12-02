@@ -47,7 +47,7 @@ func Decode[T any](cfg ConfigContext, key string) T {
 		return target
 	}
 	if err := json.Unmarshal(encoded, &target); err != nil {
-		slog.Default().Warn("config decode failed", "key", key, "err", err)
+		slog.Default().Warn("config decode failed", "group", "runtime", "key", key, "err", err)
 		return target
 	}
 	return target

@@ -132,7 +132,7 @@ func (s *SessionService) Init(sCtx domainService.ServiceContext) error {
 	s.bus = sCtx.Ebus
 
 	s.state = domainEngine.EngineReady
-	slog.Default().Warn("session service ready", "database", key, "expiration", s.expiration.String())
+	slog.Default().Warn("session service ready", "group", "session", "database", key, "expiration", s.expiration.String())
 	return nil
 }
 

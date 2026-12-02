@@ -209,7 +209,7 @@
                         "name": "group.filter.log.services",
                         "enable": true,
                         "bindParams": {
-                            "group": "global"
+                            "group": ""
                         }
                     },
                     {

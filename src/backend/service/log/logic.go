@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	domainConfig "github.com/wensboy/lightpc/backend/domain/config"
 	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
 	domainService "github.com/wensboy/lightpc/backend/domain/service"
@@ -140,6 +141,13 @@ func (s *LogService) Init(sCtx domainService.ServiceContext) error {
 	}
 
 	start := s.now()
+	if sCtx.AppCtx != nil && sCtx.AppCtx.ConfigContext != nil {
+		if value, found := sCtx.AppCtx.ConfigContext.Lookup(domainConfig.ExtraProcStartTime); found {
+			if instant, ok := cast.To[int64](value); ok && instant > 0 {
+				start = instant
+			}
+		}
+	}
 
 	s.mu.Lock()
 	s.stores = stores
@@ -156,7 +164,7 @@ func (s *LogService) Init(sCtx domainService.ServiceContext) error {
 	s.mu.Unlock()
 
 	s.state = domainEngine.EngineReady
-	slog.Default().Warn("log service ready", "listeners", len(names), "limit", settings.Limit, "filters", len(settings.Filters))
+	slog.Default().Warn("log service ready", "group", "log", "listeners", len(names), "limit", settings.Limit, "filters", len(settings.Filters))
 	return nil
 }
 

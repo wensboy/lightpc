@@ -150,7 +150,7 @@ func (s *SettingService) Save(key string, value any, kind serviceSetting.Kind) e
 	instance := s.setting
 	go func() {
 		if err := instance.Flush(); err != nil {
-			slog.Default().Warn("setting flush failed", "key", key, "err", err)
+			slog.Default().Warn("setting flush failed", "group", "setting", "key", key, "err", err)
 		}
 	}()
 	return nil
@@ -175,7 +175,7 @@ func (s *SettingService) pruneBuiltinFonts(flat map[string]any) {
 			continue
 		}
 		if _, found := bundled[normaliseFamily(family)]; !found {
-			slog.Default().Warn("setting builtin font has no file", "family", family)
+			slog.Default().Warn("setting builtin font has no file", "group", "setting", "family", family)
 			continue
 		}
 		kept = append(kept, family)

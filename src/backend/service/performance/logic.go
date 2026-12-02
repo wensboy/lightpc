@@ -92,7 +92,7 @@ func (s *PerformanceService) Init(sCtx domainService.ServiceContext) error {
 	s.state = domainEngine.EngineReady
 	s.mu.Unlock()
 
-	slog.Default().Warn("performance service ready", "groups", len(instance.Groups()), "refresh", s.refreshInterval())
+	slog.Default().Warn("performance service ready", "group", "performance", "groups", len(instance.Groups()), "refresh", s.refreshInterval())
 	return nil
 }
 

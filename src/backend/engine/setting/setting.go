@@ -218,7 +218,7 @@ func (s *Setting) Restart() error {
 // Stop implements domainEngine.Engine by releasing every watcher.
 func (s *Setting) Stop() error {
 	if err := s.Flush(); err != nil {
-		slog.Default().Warn("setting flush on stop failed", "err", err)
+		slog.Default().Warn("setting flush on stop failed", "group", "setting", "err", err)
 	}
 	s.stopWatches()
 
@@ -489,10 +489,10 @@ func (s *Setting) watch(index int, layer engineSetting.Layer) {
 			return
 		}
 		if err := s.loadLayer(index); err != nil {
-			slog.Default().Warn("setting layer reload failed", "layer", layer.Name, "err", err)
+			slog.Default().Warn("setting layer reload failed", "group", "setting", "layer", layer.Name, "err", err)
 		}
 	}, func(err error) {
-		slog.Default().Warn("setting layer watch failed", "layer", layer.Name, "err", err)
+		slog.Default().Warn("setting layer watch failed", "group", "setting", "layer", layer.Name, "err", err)
 	})
 	watcher.Start()
 
@@ -570,11 +570,11 @@ func (s *Setting) Prepare() error {
 			continue
 		}
 		if err := s.ensureLayer(layer); err != nil {
-			slog.Default().Warn("setting layer unavailable", "layer", layer.Name, "err", err)
+			slog.Default().Warn("setting layer unavailable", "group", "setting", "layer", layer.Name, "err", err)
 			continue
 		}
 		if err := s.loadLayer(index); err != nil {
-			slog.Default().Warn("setting layer load failed", "layer", layer.Name, "err", err)
+			slog.Default().Warn("setting layer load failed", "group", "setting", "layer", layer.Name, "err", err)
 			continue
 		}
 		s.watch(index, layer)
@@ -683,10 +683,10 @@ func (s *Setting) watchFlush() {
 			return
 		}
 		if err := s.Flush(); err != nil {
-			slog.Default().Warn("setting flush failed", "err", err)
+			slog.Default().Warn("setting flush failed", "group", "setting", "err", err)
 		}
 	}, func(err error) {
-		slog.Default().Warn("setting flush watch failed", "err", err)
+		slog.Default().Warn("setting flush watch failed", "group", "setting", "err", err)
 	})
 	watcher.Start()
 
