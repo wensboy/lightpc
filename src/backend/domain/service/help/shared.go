@@ -46,12 +46,9 @@ type DocsVersionDto struct {
 
 // Config maps runtime.services.docs.
 //
-// The directories are a list rather than a single root because the panel lists one section per directory, and a build may
-// ship more than one edition of the manual.
-type Config struct {
-	// Docs are the directories the service indexes.
-	Docs []string `json:"docs"`
-}
+// The subtree is the list itself rather than an object holding one: the document writes the directories directly under
+// docs, and the panel lists one section per entry because a build may ship more than one edition of the manual.
+type Config []string
 
 // DocsPayloadDto lists every documentation set that ships with the application.
 type DocsPayloadDto struct {

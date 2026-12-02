@@ -57,14 +57,14 @@ func (s *HelpService) Init(sCtx domainService.ServiceContext) error {
 	s.fileStore = fileStore
 
 	settings := domainContext.Decode[serviceHelp.Config](sCtx.AppCtx.ConfigContext, configKey)
-	if len(settings.Docs) == 0 {
+	if len(settings) == 0 {
 		return interError.Retrieve(serviceHelp.ErrKeyUnconfigured).
 			Wrap(fmt.Errorf("no documentation directory is configured"))
 	}
-	s.roots = append(s.roots, settings.Docs...)
+	s.roots = append(s.roots, settings...)
 
 	s.index()
-	slog.Default().Warn("help service ready", "roots", s.roots, "versions", len(s.versions))
+	slog.Default().Warn("help service ready", "group", "help", "roots", s.roots, "versions", len(s.versions))
 	return nil
 }
 
@@ -85,16 +85,16 @@ func (s *HelpService) index() {
 
 		data, err := s.fileStore.Get(context.Background(), location)
 		if err != nil {
-			slog.Default().Warn("help meta unreadable", "path", location, "err", err)
+			slog.Default().Warn("help meta unreadable", "group", "help", "path", location, "err", err)
 			continue
 		}
 		parsed, err := decodeMeta(data)
 		if err != nil {
-			slog.Default().Warn("help meta invalid", "path", location, "err", err)
+			slog.Default().Warn("help meta invalid", "group", "help", "path", location, "err", err)
 			continue
 		}
 		if parsed.Version == "" {
-			slog.Default().Warn("help meta without a version", "path", location)
+			slog.Default().Warn("help meta without a version", "group", "help", "path", location)
 			continue
 		}
 
