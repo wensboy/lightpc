@@ -2,10 +2,12 @@ package bootstrap
 
 import (
 	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	domainApp "github.com/wensboy/lightpc/backend/domain/app"
 	domainBus "github.com/wensboy/lightpc/backend/domain/bus"
+	domainConfig "github.com/wensboy/lightpc/backend/domain/config"
 	domainContext "github.com/wensboy/lightpc/backend/domain/context"
 	domainEngine "github.com/wensboy/lightpc/backend/domain/engine"
 	domainRuntime "github.com/wensboy/lightpc/backend/domain/runtime"
@@ -41,7 +43,14 @@ func SetupConfig(eCtx domainContext.EmbedContext) *config.Config {
 	if err != nil {
 		panic(err)
 	}
-	return config.NewConfig().WithSources(flagSource, envSource, fileSource)
+	// The start instant is registered rather than configured: nothing in the document can know when this process began,
+	// and every reader that needs it - the log boundary, for one - asks the same key. The registry holds values that come
+	// from the process itself, which is why this does not go through a source.
+	return config.NewConfig().
+		WithSources(flagSource, envSource, fileSource).
+		WithRegistry(map[string]any{
+			domainConfig.ExtraProcStartTime: time.Now().UnixMilli(),
+		})
 }
 
 func SetupApp(cfg domainContext.ConfigContext, opt application.Options) *application.App {
